@@ -1,0 +1,2703 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecurStock | Controle de Estoque e Cautela de Materiais</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- html2pdf para exportação direta em PDF além da impressão nativa -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            950: '#0f172a',
+                            900: '#1e3a8a',
+                            800: '#1e40af',
+                            700: '#1d4ed8',
+                            600: '#2563eb',
+                            500: '#3b82f6',
+                            100: '#dbeafe',
+                            50: '#eff6ff',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+
+        /* Scrollbar personalizada */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Animações suaves */
+        .fade-in {
+            animation: fadeIn 0.2s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Regras de Impressão */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-area, #print-area * {
+                visibility: visible;
+            }
+            #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: #ffffff !important;
+                color: #000000 !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-brand-600 selection:text-white">
+
+    <!-- Container Principal -->
+    <div class="min-h-screen flex flex-col lg:flex-row">
+
+        <!-- Overlay Mobile Sidebar -->
+        <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-30 hidden lg:hidden transition-opacity"></div>
+
+        <!-- Menu Lateral (Sidebar) -->
+        <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 bg-slate-900 text-white transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out flex flex-col shadow-xl">
+            <!-- Logo / Cabeçalho Empresa -->
+            <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center shadow-lg shadow-brand-600/30">
+                        <i data-lucide="shield-check" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-lg tracking-tight leading-tight text-white">SecurStock</h1>
+                        <p class="text-xs text-slate-400 font-medium">Monitoramento & CFTV</p>
+                    </div>
+                </div>
+                <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Navegação Principal -->
+            <nav class="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto" id="main-nav">
+                <button data-route="dashboard" onclick="navigateTo('dashboard')" class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition-all text-left bg-brand-600 text-white shadow-md shadow-brand-600/20">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5 shrink-0"></i>
+                    <span>Início (Dashboard)</span>
+                </button>
+
+                <button data-route="nova-cautela" onclick="navigateTo('nova-cautela')" class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition-all text-left text-slate-300 hover:bg-slate-800 hover:text-white">
+                    <i data-lucide="clipboard-plus" class="w-5 h-5 shrink-0 text-emerald-400"></i>
+                    <span>Nova Cautela</span>
+                </button>
+
+                <button data-route="devolucoes" onclick="navigateTo('devolucoes')" class="nav-btn w-full flex items-center justify-between px-4 py-3.5 rounded-xl text-sm font-semibold transition-all text-left text-slate-300 hover:bg-slate-800 hover:text-white">
+                    <div class="flex items-center gap-3">
+                        <i data-lucide="rotate-ccw" class="w-5 h-5 shrink-0 text-amber-400"></i>
+                        <span>Devoluções</span>
+                    </div>
+                    <span id="badge-open-cautelas" class="bg-amber-500/20 text-amber-300 text-xs font-bold px-2 py-0.5 rounded-full hidden">0</span>
+                </button>
+
+                <button data-route="materiais-tecnicos" onclick="navigateTo('materiais-tecnicos')" class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition-all text-left text-slate-300 hover:bg-slate-800 hover:text-white">
+                    <i data-lucide="hard-hat" class="w-5 h-5 shrink-0 text-sky-400"></i>
+                    <span>Materiais com Técnicos</span>
+                </button>
+
+                <div class="pt-3 pb-1 px-4">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Cadastros & Controle</p>
+                </div>
+
+                <button data-route="materiais" onclick="navigateTo('materiais')" class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition-all text-left text-slate-300 hover:bg-slate-800 hover:text-white">
+                    <i data-lucide="package" class="w-5 h-5 shrink-0"></i>
+                    <span>Materiais / Estoque</span>
+                </button>
+
+                <button data-route="funcionarios" onclick="navigateTo('funcionarios')" class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition-all text-left text-slate-300 hover:bg-slate-800 hover:text-white">
+                    <i data-lucide="users" class="w-5 h-5 shrink-0"></i>
+                    <span>Funcionários</span>
+                </button>
+
+                <button data-route="historico" onclick="navigateTo('historico')" class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition-all text-left text-slate-300 hover:bg-slate-800 hover:text-white">
+                    <i data-lucide="history" class="w-5 h-5 shrink-0"></i>
+                    <span>Histórico</span>
+                </button>
+
+                <button data-route="relatorios" onclick="navigateTo('relatorios')" class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition-all text-left text-slate-300 hover:bg-slate-800 hover:text-white">
+                    <i data-lucide="file-spreadsheet" class="w-5 h-5 shrink-0"></i>
+                    <span>Relatórios & PDF</span>
+                </button>
+            </nav>
+
+            <!-- Rodapé Sidebar: Backup / Restauração -->
+            <div class="p-4 border-t border-slate-800 bg-slate-950/50">
+                <p class="text-xs text-slate-400 mb-2 font-medium flex items-center gap-1.5">
+                    <i data-lucide="database" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    Armazenamento Local Ativo
+                </p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="exportBackup()" title="Baixar cópia de segurança dos dados" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition-colors">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i> Backup
+                    </button>
+                    <label title="Restaurar cópia de segurança" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition-colors cursor-pointer">
+                        <i data-lucide="upload" class="w-3.5 h-3.5"></i> Restaurar
+                        <input type="file" id="import-backup-input" accept=".json" class="hidden" onchange="importBackup(event)">
+                    </label>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Área Principal de Conteúdo -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <!-- Barra Superior (Header) -->
+            <header class="bg-white border-b border-slate-200 sticky top-0 z-20 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between shadow-2xs">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleSidebar()" class="lg:hidden p-2.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+                    <div>
+                        <h2 id="page-title" class="text-lg sm:text-xl font-bold text-slate-800">Início (Dashboard)</h2>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="hidden sm:flex items-center gap-2 text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg">
+                        <i data-lucide="clock" class="w-3.5 h-3.5 text-brand-600"></i>
+                        <span id="header-clock">--/--/---- --:--</span>
+                    </div>
+                    <button onclick="navigateTo('nova-cautela')" class="flex items-center gap-2 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition-all">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Nova Cautela</span>
+                        <span class="sm:hidden">Cautela</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Conteúdo Dinâmico das Telas -->
+            <main id="app-content" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+                <!-- Renderizado via JS -->
+            </main>
+        </div>
+    </div>
+
+    <!-- Container de Notificações (Toast) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Modal Genérico (Confirmação, Detalhes, Devolução Parcial, Comprovante) -->
+    <div id="modal-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 overflow-y-auto">
+        <div id="modal-box" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden transform transition-all my-8">
+            <!-- Conteúdo injetado dinamicamente -->
+        </div>
+    </div>
+
+    <!-- Área Oculta Exclusiva para Impressão / Geração de PDF -->
+    <div id="print-area" class="hidden"></div>
+
+    <script>
+        /**
+         * ============================================================================
+         * CAMADA DE SERVIÇO DE DADOS E PERSISTÊNCIA (REPOSITORY PATTERN)
+         * Estruturada para fácil migração futura para API REST / Firebase / Supabase.
+         * ============================================================================
+         */
+        class StorageRepository {
+            constructor() {
+                this.KEYS = {
+                    EMPLOYEES: 'securstock_employees_v1',
+                    MATERIALS: 'securstock_materials_v1',
+                    CAUTELAS: 'securstock_cautelas_v1',
+                    MOVEMENTS: 'securstock_movements_v1',
+                    COUNTER: 'securstock_cautela_seq_v1'
+                };
+            }
+
+            _get(key, defaultValue = []) {
+                try {
+                    const raw = localStorage.getItem(key);
+                    return raw ? JSON.parse(raw) : defaultValue;
+                } catch (e) {
+                    console.error('Erro ao ler do localStorage:', e);
+                    return defaultValue;
+                }
+            }
+
+            _set(key, data) {
+                try {
+                    localStorage.setItem(key, JSON.stringify(data));
+                    return true;
+                } catch (e) {
+                    console.error('Erro ao salvar no localStorage:', e);
+                    showToast('Erro ao salvar dados no navegador. Verifique o espaço disponível.', 'error');
+                    return false;
+                }
+            }
+
+            // --- Funcionários ---
+            getEmployees(includeInactive = false) {
+                const list = this._get(this.KEYS.EMPLOYEES, []);
+                return includeInactive ? list : list.filter(emp => emp.active !== false);
+            }
+
+            getEmployeeById(id) {
+                return this._get(this.KEYS.EMPLOYEES, []).find(e => e.id === id) || null;
+            }
+
+            saveEmployee(employeeData) {
+                const list = this._get(this.KEYS.EMPLOYEES, []);
+                if (employeeData.id) {
+                    const idx = list.findIndex(e => e.id === employeeData.id);
+                    if (idx !== -1) {
+                        list[idx] = { ...list[idx], ...employeeData, updatedAt: new Date().toISOString() };
+                    }
+                } else {
+                    list.push({
+                        id: generateUID('EMP'),
+                        name: employeeData.name.trim(),
+                        phone: (employeeData.phone || '').trim(),
+                        role: employeeData.role.trim(),
+                        registration: (employeeData.registration || '').trim(),
+                        active: true,
+                        createdAt: new Date().toISOString()
+                    });
+                }
+                this._set(this.KEYS.EMPLOYEES, list);
+            }
+
+            inactivateEmployee(id) {
+                const list = this._get(this.KEYS.EMPLOYEES, []);
+                const idx = list.findIndex(e => e.id === id);
+                if (idx !== -1) {
+                    list[idx].active = false;
+                    list[idx].inactivatedAt = new Date().toISOString();
+                    this._set(this.KEYS.EMPLOYEES, list);
+                }
+            }
+
+            // --- Materiais ---
+            getMaterials(includeInactive = false) {
+                const list = this._get(this.KEYS.MATERIALS, []);
+                return includeInactive ? list : list.filter(m => m.active !== false);
+            }
+
+            getMaterialById(id) {
+                return this._get(this.KEYS.MATERIALS, []).find(m => m.id === id) || null;
+            }
+
+            saveMaterial(materialData) {
+                const list = this._get(this.KEYS.MATERIALS, []);
+                const codeNormalized = materialData.code.trim().toUpperCase();
+
+                // Validar código único entre ativos
+                const duplicate = list.find(m => m.active !== false && m.code.toUpperCase() === codeNormalized && m.id !== materialData.id);
+                if (duplicate) {
+                    throw new Error(`Já existe um material ativo cadastrado com o código "${codeNormalized}".`);
+                }
+
+                if (materialData.id) {
+                    const idx = list.findIndex(m => m.id === materialData.id);
+                    if (idx !== -1) {
+                        list[idx] = {
+                            ...list[idx],
+                            name: materialData.name.trim(),
+                            code: codeNormalized,
+                            category: materialData.category,
+                            quantity: Number(materialData.quantity),
+                            unit: materialData.unit,
+                            notes: (materialData.notes || '').trim(),
+                            updatedAt: new Date().toISOString()
+                        };
+                    }
+                } else {
+                    list.push({
+                        id: generateUID('MAT'),
+                        name: materialData.name.trim(),
+                        code: codeNormalized,
+                        category: materialData.category,
+                        quantity: Number(materialData.quantity),
+                        unit: materialData.unit,
+                        notes: (materialData.notes || '').trim(),
+                        active: true,
+                        createdAt: new Date().toISOString()
+                    });
+                }
+                this._set(this.KEYS.MATERIALS, list);
+            }
+
+            inactivateMaterial(id) {
+                const list = this._get(this.KEYS.MATERIALS, []);
+                const idx = list.findIndex(m => m.id === id);
+                if (idx !== -1) {
+                    list[idx].active = false;
+                    list[idx].inactivatedAt = new Date().toISOString();
+                    this._set(this.KEYS.MATERIALS, list);
+                }
+            }
+
+            // --- Cautelas & Movimentações ---
+            getCautelas() {
+                return this._get(this.KEYS.CAUTELAS, []);
+            }
+
+            getCautelaById(id) {
+                return this.getCautelas().find(c => c.id === id) || null;
+            }
+
+            getMovements() {
+                return this._get(this.KEYS.MOVEMENTS, []);
+            }
+
+            _generateCautelaNumber() {
+                const year = new Date().getFullYear();
+                let seq = Number(localStorage.getItem(this.KEYS.COUNTER) || 0) + 1;
+                localStorage.setItem(this.KEYS.COUNTER, String(seq));
+                return `CTL-${year}-${String(seq).padStart(4, '0')}`;
+            }
+
+            createCautela({ employeeId, materialId, quantity, dateTime, notes }) {
+                const qty = Number(quantity);
+                if (!employeeId) throw new Error('Selecione o técnico responsável.');
+                if (!materialId) throw new Error('Selecione o material.');
+                if (isNaN(qty) || qty <= 0) throw new Error('Informe uma quantidade válida maior que zero.');
+
+                const materials = this._get(this.KEYS.MATERIALS, []);
+                const matIdx = materials.findIndex(m => m.id === materialId && m.active !== false);
+                if (matIdx === -1) throw new Error('Material não encontrado ou inativo.');
+
+                const material = materials[matIdx];
+                if (qty > material.quantity) {
+                    throw new Error(`Estoque insuficiente! Disponível: ${material.quantity} ${material.unit}.`);
+                }
+
+                const employee = this.getEmployeeById(employeeId);
+                if (!employee || employee.active === false) {
+                    throw new Error('Técnico não encontrado ou inativo.');
+                }
+
+                // 1. Baixar estoque
+                materials[matIdx].quantity = Number((material.quantity - qty).toFixed(4));
+                this._set(this.KEYS.MATERIALS, materials);
+
+                // 2. Criar Cautela
+                const cautelaNumber = this._generateCautelaNumber();
+                const timestamp = dateTime || new Date().toISOString();
+                const newCautela = {
+                    id: generateUID('CAU'),
+                    number: cautelaNumber,
+                    employeeId: employee.id,
+                    employeeName: employee.name, // Snapshot para integridade histórica
+                    employeeRole: employee.role,
+                    employeeRegistration: employee.registration || '',
+                    materialId: material.id,
+                    materialName: material.name, // Snapshot para integridade histórica
+                    materialCode: material.code,
+                    materialUnit: material.unit,
+                    qtyWithdrawn: qty,
+                    qtyReturned: 0,
+                    qtyPending: qty,
+                    withdrawnAt: timestamp,
+                    notes: (notes || '').trim(),
+                    status: 'Aberta', // 'Aberta' | 'Parcialmente Devolvida' | 'Concluída'
+                    returns: []
+                };
+
+                const cautelas = this.getCautelas();
+                cautelas.unshift(newCautela);
+                this._set(this.KEYS.CAUTELAS, cautelas);
+
+                // 3. Registrar no Histórico Geral de Movimentações
+                const movements = this.getMovements();
+                movements.unshift({
+                    id: generateUID('MOV'),
+                    type: 'RETIRADA',
+                    cautelaId: newCautela.id,
+                    cautelaNumber: newCautela.number,
+                    employeeId: employee.id,
+                    employeeName: employee.name,
+                    materialId: material.id,
+                    materialName: material.name,
+                    materialCode: material.code,
+                    materialUnit: material.unit,
+                    quantity: qty,
+                    dateTime: timestamp,
+                    notes: (notes || '').trim()
+                });
+                this._set(this.KEYS.MOVEMENTS, movements);
+
+                return newCautela;
+            }
+
+            registerReturn({ cautelaId, returnQty, dateTime, notes }) {
+                const qty = Number(returnQty);
+                if (isNaN(qty) || qty <= 0) throw new Error('Informe uma quantidade de devolução maior que zero.');
+
+                const cautelas = this.getCautelas();
+                const cIdx = cautelas.findIndex(c => c.id === cautelaId);
+                if (cIdx === -1) throw new Error('Registro de cautela não encontrado.');
+
+                const cautela = cautelas[cIdx];
+                if (qty > cautela.qtyPending) {
+                    throw new Error(`Quantidade inválida! O saldo pendente nesta cautela é de ${cautela.qtyPending} ${cautela.materialUnit}.`);
+                }
+
+                const timestamp = dateTime || new Date().toISOString();
+
+                // 1. Devolver quantidade ao estoque do material (mesmo se inativado depois, se existir atualiza)
+                const materials = this._get(this.KEYS.MATERIALS, []);
+                const matIdx = materials.findIndex(m => m.id === cautela.materialId);
+                if (matIdx !== -1) {
+                    materials[matIdx].quantity = Number((materials[matIdx].quantity + qty).toFixed(4));
+                    this._set(this.KEYS.MATERIALS, materials);
+                }
+
+                // 2. Atualizar Cautela
+                const newReturned = Number((cautela.qtyReturned + qty).toFixed(4));
+                const newPending = Number((cautela.qtyWithdrawn - newReturned).toFixed(4));
+                const newStatus = newPending <= 0 ? 'Concluída' : 'Parcialmente Devolvida';
+
+                const returnRecord = {
+                    id: generateUID('DEV'),
+                    quantity: qty,
+                    returnedAt: timestamp,
+                    notes: (notes || '').trim()
+                };
+
+                cautelas[cIdx] = {
+                    ...cautela,
+                    qtyReturned: newReturned,
+                    qtyPending: newPending,
+                    status: newStatus,
+                    returns: [...(cautela.returns || []), returnRecord]
+                };
+                this._set(this.KEYS.CAUTELAS, cautelas);
+
+                // 3. Registrar no Histórico Geral de Movimentações
+                const movements = this.getMovements();
+                movements.unshift({
+                    id: generateUID('MOV'),
+                    type: 'DEVOLUCAO',
+                    cautelaId: cautela.id,
+                    cautelaNumber: cautela.number,
+                    employeeId: cautela.employeeId,
+                    employeeName: cautela.employeeName,
+                    materialId: cautela.materialId,
+                    materialName: cautela.materialName,
+                    materialCode: cautela.materialCode,
+                    materialUnit: cautela.materialUnit,
+                    quantity: qty,
+                    dateTime: timestamp,
+                    notes: (notes || '').trim()
+                });
+                this._set(this.KEYS.MOVEMENTS, movements);
+
+                return cautelas[cIdx];
+            }
+
+            // Exportação e Importação completa
+            exportAllData() {
+                return {
+                    version: '1.0',
+                    exportedAt: new Date().toISOString(),
+                    employees: this._get(this.KEYS.EMPLOYEES, []),
+                    materials: this._get(this.KEYS.MATERIALS, []),
+                    cautelas: this._get(this.KEYS.CAUTELAS, []),
+                    movements: this._get(this.KEYS.MOVEMENTS, []),
+                    counter: localStorage.getItem(this.KEYS.COUNTER) || '0'
+                };
+            }
+
+            importAllData(payload) {
+                if (!payload || !Array.isArray(payload.employees) || !Array.isArray(payload.materials)) {
+                    throw new Error('Arquivo de backup inválido ou corrompido.');
+                }
+                this._set(this.KEYS.EMPLOYEES, payload.employees);
+                this._set(this.KEYS.MATERIALS, payload.materials);
+                this._set(this.KEYS.CAUTELAS, payload.cautelas || []);
+                this._set(this.KEYS.MOVEMENTS, payload.movements || []);
+                if (payload.counter) {
+                    localStorage.setItem(this.KEYS.COUNTER, String(payload.counter));
+                }
+            }
+        }
+
+        const db = new StorageRepository();
+
+        /**
+         * ============================================================================
+         * UTILITÁRIOS E HELPERS
+         * ============================================================================
+         */
+        const MATERIAL_CATEGORIES = [
+            'Câmeras / CFTV',
+            'Alarmes / Sensores',
+            'Cabos / Conectores',
+            'Ferramentas',
+            'Controle de Acesso',
+            'Infraestrutura / Tubulação',
+            'Fontes / Baterias / Nobreaks',
+            'Outros'
+        ];
+
+        const MATERIAL_UNITS = [
+            'Unidade',
+            'Caixa',
+            'Metro',
+            'Rolo',
+            'Kit',
+            'Par',
+            'Peça',
+            'Pacote'
+        ];
+
+        function generateUID(prefix = 'ID') {
+            return `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+        }
+
+        function escapeHTML(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function formatDateTimeBR(isoString) {
+            if (!isoString) return '-';
+            const d = new Date(isoString);
+            if (isNaN(d.getTime())) return isoString;
+            return d.toLocaleString('pt-BR', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        function formatDateBR(isoString) {
+            if (!isoString) return '-';
+            const d = new Date(isoString);
+            if (isNaN(d.getTime())) return isoString;
+            return d.toLocaleDateString('pt-BR');
+        }
+
+        function getCurrentLocalDateTimeInput() {
+            const now = new Date();
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            return now.toISOString().slice(0, 16);
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = {
+                success: 'bg-emerald-600 text-white border-emerald-700',
+                error: 'bg-rose-600 text-white border-rose-700',
+                info: 'bg-brand-700 text-white border-brand-800',
+                warning: 'bg-amber-600 text-white border-amber-700'
+            };
+            const icons = {
+                success: 'check-circle-2',
+                error: 'alert-circle',
+                info: 'info',
+                warning: 'alert-triangle'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3.5 rounded-xl shadow-xl border ${styles[type] || styles.info} fade-in`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || 'info'}" class="w-5 h-5 shrink-0"></i>
+                <p class="text-sm font-medium leading-snug">${escapeHTML(message)}</p>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons({ root: toast });
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(6px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 4000);
+        }
+
+        /**
+         * ============================================================================
+         * GERENCIAMENTO DE NAVEGAÇÃO E ESTADO GLOBAL DA UI
+         * ============================================================================
+         */
+        let currentRoute = 'dashboard';
+        let routeParams = {};
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            const isClosed = sidebar.classList.contains('-translate-x-full');
+            if (isClosed) {
+                sidebar.classList.remove('-translate-x-full');
+                overlay.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                overlay.classList.add('hidden');
+            }
+        }
+
+        function updateBadges() {
+            const openCautelas = db.getCautelas().filter(c => c.qtyPending > 0).length;
+            const badge = document.getElementById('badge-open-cautelas');
+            if (badge) {
+                if (openCautelas > 0) {
+                    badge.textContent = openCautelas;
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }
+        }
+
+        function navigateTo(route, params = {}) {
+            currentRoute = route;
+            routeParams = params;
+
+            // Atualizar botões do menu
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const btnRoute = btn.getAttribute('data-route');
+                if (btnRoute === route) {
+                    btn.className = 'nav-btn w-full flex items-center justify-between px-4 py-3.5 rounded-xl text-sm font-semibold transition-all text-left bg-brand-600 text-white shadow-md shadow-brand-600/20';
+                } else {
+                    btn.className = 'nav-btn w-full flex items-center justify-between px-4 py-3.5 rounded-xl text-sm font-semibold transition-all text-left text-slate-300 hover:bg-slate-800 hover:text-white';
+                }
+            });
+
+            // Fechar sidebar no mobile após clique
+            const sidebar = document.getElementById('sidebar');
+            if (window.innerWidth < 1024 && !sidebar.classList.contains('-translate-x-full')) {
+                toggleSidebar();
+            }
+
+            const titles = {
+                'dashboard': 'Início (Dashboard)',
+                'funcionarios': 'Cadastro de Funcionários / Técnicos',
+                'materiais': 'Cadastro e Controle de Materiais',
+                'nova-cautela': 'Nova Cautela (Retirada de Material)',
+                'devolucoes': 'Devolução de Materiais',
+                'materiais-tecnicos': 'Materiais em Posse dos Técnicos',
+                'historico': 'Histórico Geral de Movimentações',
+                'relatorios': 'Relatórios Gerenciais e Impressão'
+            };
+            document.getElementById('page-title').textContent = titles[route] || 'SecurStock';
+
+            updateBadges();
+            renderCurrentView();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function renderCurrentView() {
+            const container = document.getElementById('app-content');
+            switch (currentRoute) {
+                case 'dashboard':
+                    renderDashboard(container);
+                    break;
+                case 'funcionarios':
+                    renderFuncionarios(container);
+                    break;
+                case 'materiais':
+                    renderMateriais(container);
+                    break;
+                case 'nova-cautela':
+                    renderNovaCautela(container);
+                    break;
+                case 'devolucoes':
+                    renderDevolucoes(container);
+                    break;
+                case 'materiais-tecnicos':
+                    renderMateriaisTecnicos(container);
+                    break;
+                case 'historico':
+                    renderHistorico(container);
+                    break;
+                case 'relatorios':
+                    renderRelatorios(container);
+                    break;
+                default:
+                    renderDashboard(container);
+            }
+            lucide.createIcons();
+        }
+
+        /**
+         * ============================================================================
+         * MODAIS DE SISTEMA (CONFIRMAÇÃO, COMPROVANTE, DETALHES)
+         * ============================================================================
+         */
+        function openModal(htmlContent, maxWidthClass = 'max-w-2xl') {
+            const backdrop = document.getElementById('modal-backdrop');
+            const box = document.getElementById('modal-box');
+            box.className = `bg-white rounded-2xl shadow-2xl border border-slate-200 w-full ${maxWidthClass} overflow-hidden transform transition-all my-8 fade-in`;
+            box.innerHTML = htmlContent;
+            backdrop.classList.remove('hidden');
+            backdrop.classList.add('flex');
+            lucide.createIcons({ root: box });
+        }
+
+        function closeModal() {
+            const backdrop = document.getElementById('modal-backdrop');
+            backdrop.classList.add('hidden');
+            backdrop.classList.remove('flex');
+        }
+
+        function confirmDialog({ title, message, confirmText = 'Confirmar Exclusão', confirmColor = 'bg-rose-600 hover:bg-rose-700', onConfirm }) {
+            openModal(`
+                <div class="p-6">
+                    <div class="flex items-start gap-4">
+                        <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                            <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                        </div>
+                        <div class="flex-1">
+                            <h3 class="text-lg font-bold text-slate-900">${escapeHTML(title)}</h3>
+                            <p class="text-sm text-slate-600 mt-2 leading-relaxed">${escapeHTML(message)}</p>
+                        </div>
+                    </div>
+                    <div class="mt-6 flex flex-col-reverse sm:flex-row justify-end gap-3">
+                        <button onclick="closeModal()" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50 transition-colors">
+                            Cancelar
+                        </button>
+                        <button id="modal-confirm-btn" class="px-5 py-2.5 rounded-xl text-white font-semibold text-sm shadow-sm transition-colors ${confirmColor}">
+                            ${escapeHTML(confirmText)}
+                        </button>
+                    </div>
+                </div>
+            `, 'max-w-md');
+
+            document.getElementById('modal-confirm-btn').onclick = () => {
+                closeModal();
+                onConfirm();
+            };
+        }
+
+        /**
+         * ============================================================================
+         * 1. TELA: DASHBOARD (INÍCIO)
+         * ============================================================================
+         */
+        function renderDashboard(container) {
+            const employees = db.getEmployees();
+            const materials = db.getMaterials();
+            const cautelas = db.getCautelas();
+            const movements = db.getMovements();
+
+            const totalMaterialsCount = materials.length;
+            const totalEmployeesCount = employees.length;
+            const totalStockUnits = materials.reduce((acc, m) => acc + Number(m.quantity || 0), 0);
+            const openCautelas = cautelas.filter(c => c.qtyPending > 0);
+            const totalUnitsWithTechs = openCautelas.reduce((acc, c) => acc + Number(c.qtyPending || 0), 0);
+
+            const recentMovements = movements.slice(0, 10);
+
+            container.innerHTML = `
+                <div class="space-y-6 fade-in">
+                    <!-- Saudação / Atalhos Rápidos -->
+                    <div class="bg-gradient-to-r from-brand-900 to-brand-700 rounded-2xl p-6 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <h3 class="text-xl sm:text-2xl font-bold">Painel de Controle Operacional</h3>
+                            <p class="text-brand-100 text-sm mt-1">Acompanhamento em tempo real de estoque, ferramentas e materiais com técnicos em campo.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-3">
+                            <button onclick="navigateTo('nova-cautela')" class="bg-white text-brand-900 hover:bg-brand-50 font-bold text-sm px-5 py-3 rounded-xl shadow-sm flex items-center gap-2 transition-all">
+                                <i data-lucide="clipboard-plus" class="w-4 h-4 text-brand-600"></i>
+                                Registrar Retirada
+                            </button>
+                            <button onclick="navigateTo('devolucoes')" class="bg-brand-800/80 hover:bg-brand-800 text-white border border-brand-500/40 font-semibold text-sm px-5 py-3 rounded-xl flex items-center gap-2 transition-all">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4 text-amber-300"></i>
+                                Registrar Devolução
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Cards de Indicadores (5 KPIs principais) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                        <div onclick="navigateTo('materiais')" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-brand-300 transition-all cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Materiais Cadastrados</span>
+                                <div class="w-9 h-9 rounded-xl bg-blue-50 text-brand-600 flex items-center justify-center">
+                                    <i data-lucide="package" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <p class="text-3xl font-extrabold text-slate-900 mt-3">${totalMaterialsCount}</p>
+                            <p class="text-xs text-slate-500 mt-1">Itens ativos no catálogo</p>
+                        </div>
+
+                        <div onclick="navigateTo('funcionarios')" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-brand-300 transition-all cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Técnicos / Equipe</span>
+                                <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                                    <i data-lucide="users" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <p class="text-3xl font-extrabold text-slate-900 mt-3">${totalEmployeesCount}</p>
+                            <p class="text-xs text-slate-500 mt-1">Funcionários cadastrados</p>
+                        </div>
+
+                        <div onclick="navigateTo('materiais')" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-emerald-300 transition-all cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Disponível em Estoque</span>
+                                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                    <i data-lucide="boxes" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <p class="text-3xl font-extrabold text-emerald-600 mt-3">${totalStockUnits}</p>
+                            <p class="text-xs text-slate-500 mt-1">Unidades/medidas no almoxarifado</p>
+                        </div>
+
+                        <div onclick="navigateTo('materiais-tecnicos')" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-sky-300 transition-all cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Em Posse dos Técnicos</span>
+                                <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                                    <i data-lucide="hard-hat" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <p class="text-3xl font-extrabold text-sky-600 mt-3">${totalUnitsWithTechs}</p>
+                            <p class="text-xs text-slate-500 mt-1">Itens aguardando devolução</p>
+                        </div>
+
+                        <div onclick="navigateTo('devolucoes')" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-300 transition-all cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Cautelas em Aberto</span>
+                                <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                                    <i data-lucide="file-clock" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <p class="text-3xl font-extrabold text-amber-600 mt-3">${openCautelas.length}</p>
+                            <p class="text-xs text-slate-500 mt-1">Ordens pendentes de baixa</p>
+                        </div>
+                    </div>
+
+                    <!-- Últimas Movimentações -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                        <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+                                    <i data-lucide="activity" class="w-4 h-4"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800">Últimas Movimentações Realizadas</h4>
+                                    <p class="text-xs text-slate-500">Registro cronológico das últimas retiradas e devoluções</p>
+                                </div>
+                            </div>
+                            <button onclick="navigateTo('historico')" class="text-sm font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1">
+                                Ver histórico completo <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        ${recentMovements.length === 0 ? `
+                            <div class="p-10 text-center">
+                                <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                                    <i data-lucide="inbox" class="w-7 h-7"></i>
+                                </div>
+                                <h5 class="font-bold text-slate-700">Nenhuma movimentação registrada ainda</h5>
+                                <p class="text-sm text-slate-500 mt-1 max-w-md mx-auto">Comece cadastrando seus técnicos e materiais do estoque para emitir a primeira cautela.</p>
+                                <div class="mt-4 flex justify-center gap-3">
+                                    <button onclick="navigateTo('funcionarios')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">1. Cadastrar Técnicos</button>
+                                    <button onclick="navigateTo('materiais')" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">2. Cadastrar Materiais</button>
+                                </div>
+                            </div>
+                        ` : `
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
+                                            <th class="py-3.5 px-4">Tipo</th>
+                                            <th class="py-3.5 px-4">Cautela</th>
+                                            <th class="py-3.5 px-4">Data / Hora</th>
+                                            <th class="py-3.5 px-4">Técnico</th>
+                                            <th class="py-3.5 px-4">Material</th>
+                                            <th class="py-3.5 px-4 text-right">Qtd.</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 text-sm">
+                                        ${recentMovements.map(mov => `
+                                            <tr class="hover:bg-slate-50/80 transition-colors">
+                                                <td class="py-3.5 px-4 whitespace-nowrap">
+                                                    ${mov.type === 'RETIRADA'
+                                                        ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800"><i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i> Retirada</span>`
+                                                        : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800"><i data-lucide="arrow-down-left" class="w-3.5 h-3.5"></i> Devolução</span>`
+                                                    }
+                                                </td>
+                                                <td class="py-3.5 px-4 font-mono text-xs font-bold text-slate-700 whitespace-nowrap">${escapeHTML(mov.cautelaNumber)}</td>
+                                                <td class="py-3.5 px-4 text-slate-600 whitespace-nowrap">${formatDateTimeBR(mov.dateTime)}</td>
+                                                <td class="py-3.5 px-4 font-semibold text-slate-800">${escapeHTML(mov.employeeName)}</td>
+                                                <td class="py-3.5 px-4 text-slate-700">
+                                                    <span class="font-medium">${escapeHTML(mov.materialName)}</span>
+                                                    <span class="text-xs text-slate-400 ml-1">(${escapeHTML(mov.materialCode)})</span>
+                                                </td>
+                                                <td class="py-3.5 px-4 text-right font-bold text-slate-900 whitespace-nowrap">${mov.quantity} ${escapeHTML(mov.materialUnit)}</td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        /**
+         * ============================================================================
+         * 2. TELA: CADASTRO DE FUNCIONÁRIOS
+         * ============================================================================
+         */
+        let editingEmployeeId = null;
+        let employeeSearchQuery = '';
+
+        function renderFuncionarios(container) {
+            const employees = db.getEmployees();
+            const cautelas = db.getCautelas();
+            const filtered = employees.filter(e =>
+                e.name.toLowerCase().includes(employeeSearchQuery.toLowerCase()) ||
+                e.role.toLowerCase().includes(employeeSearchQuery.toLowerCase()) ||
+                (e.registration && e.registration.toLowerCase().includes(employeeSearchQuery.toLowerCase())) ||
+                (e.phone && e.phone.toLowerCase().includes(employeeSearchQuery.toLowerCase()))
+            );
+
+            const editingEmp = editingEmployeeId ? db.getEmployeeById(editingEmployeeId) : null;
+
+            container.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 fade-in">
+                    <!-- Formulário de Cadastro / Edição -->
+                    <div class="lg:col-span-4">
+                        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs sticky top-24">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                                    <i data-lucide="${editingEmp ? 'user-pen' : 'user-plus'}" class="w-5 h-5 text-brand-600"></i>
+                                    ${editingEmp ? 'Editar Funcionário' : 'Novo Funcionário'}
+                                </h3>
+                                ${editingEmp ? `
+                                    <button onclick="cancelEditEmployee()" class="text-xs font-semibold text-slate-500 hover:text-slate-800">Cancelar</button>
+                                ` : ''}
+                            </div>
+
+                            <form id="employee-form" onsubmit="handleSaveEmployee(event)" class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Nome Completo *</label>
+                                    <input type="text" id="emp-name" required value="${editingEmp ? escapeHTML(editingEmp.name) : ''}" placeholder="Ex: João Carlos da Silva" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-hidden">
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Função / Cargo *</label>
+                                    <input type="text" id="emp-role" required value="${editingEmp ? escapeHTML(editingEmp.role) : ''}" placeholder="Ex: Técnico de CFTV / Instalador" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-hidden">
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Telefone (Opcional)</label>
+                                        <input type="text" id="emp-phone" value="${editingEmp ? escapeHTML(editingEmp.phone) : ''}" placeholder="(53) 99999-9999" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-hidden">
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Matrícula (Opcional)</label>
+                                        <input type="text" id="emp-reg" value="${editingEmp ? escapeHTML(editingEmp.registration) : ''}" placeholder="Ex: TEC-014" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-hidden">
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="w-full py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2">
+                                    <i data-lucide="save" class="w-4 h-4"></i>
+                                    ${editingEmp ? 'Salvar Alterações' : 'Cadastrar Funcionário'}
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Lista de Funcionários -->
+                    <div class="lg:col-span-8">
+                        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                            <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                    <h3 class="font-bold text-slate-800">Funcionários Cadastrados (${filtered.length})</h3>
+                                    <p class="text-xs text-slate-500">Clique sobre um funcionário para visualizar todo o seu histórico de materiais</p>
+                                </div>
+                                <div class="relative w-full sm:w-64">
+                                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                                    <input type="text" value="${escapeHTML(employeeSearchQuery)}" oninput="employeeSearchQuery = this.value; renderCurrentView()" placeholder="Buscar técnico, cargo..." class="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-hidden">
+                                </div>
+                            </div>
+
+                            ${filtered.length === 0 ? `
+                                <div class="p-12 text-center">
+                                    <i data-lucide="users" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+                                    <p class="font-semibold text-slate-700">Nenhum funcionário encontrado</p>
+                                    <p class="text-xs text-slate-500 mt-1">Utilize o formulário ao lado para cadastrar os técnicos da equipe.</p>
+                                </div>
+                            ` : `
+                                <div class="divide-y divide-slate-100">
+                                    ${filtered.map(emp => {
+                                        const empOpenCautelas = cautelas.filter(c => c.employeeId === emp.id && c.qtyPending > 0);
+                                        const pendingItems = empOpenCautelas.reduce((acc, c) => acc + c.qtyPending, 0);
+
+                                        return `
+                                            <div class="p-4 sm:p-5 hover:bg-slate-50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                                <div onclick="openEmployeeHistoryModal('${emp.id}')" class="flex-1 cursor-pointer group">
+                                                    <div class="flex items-center gap-2.5 flex-wrap">
+                                                        <h4 class="font-bold text-slate-900 group-hover:text-brand-600 transition-colors text-base">${escapeHTML(emp.name)}</h4>
+                                                        ${emp.registration ? `<span class="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-semibold">Mat: ${escapeHTML(emp.registration)}</span>` : ''}
+                                                        ${pendingItems > 0 ? `<span class="text-xs font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">${empOpenCautelas.length} cautela(s) em aberto</span>` : ''}
+                                                    </div>
+                                                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 mt-1.5">
+                                                        <span class="flex items-center gap-1"><i data-lucide="briefcase" class="w-3.5 h-3.5"></i> ${escapeHTML(emp.role)}</span>
+                                                        ${emp.phone ? `<span class="flex items-center gap-1"><i data-lucide="phone" class="w-3.5 h-3.5"></i> ${escapeHTML(emp.phone)}</span>` : ''}
+                                                    </div>
+                                                </div>
+
+                                                <div class="flex items-center gap-2 shrink-0">
+                                                    <button onclick="openEmployeeHistoryModal('${emp.id}')" title="Ver histórico do técnico" class="px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 font-semibold text-xs flex items-center gap-1.5 transition-colors">
+                                                        <i data-lucide="history" class="w-4 h-4"></i> Histórico
+                                                    </button>
+                                                    <button onclick="startEditEmployee('${emp.id}')" title="Editar funcionário" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition-colors">
+                                                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                                                    </button>
+                                                    <button onclick="promptDeleteEmployee('${emp.id}')" title="Excluir funcionário" class="p-2 rounded-xl border border-rose-200 hover:bg-rose-50 text-rose-600 transition-colors">
+                                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function handleSaveEmployee(e) {
+            e.preventDefault();
+            const name = document.getElementById('emp-name').value;
+            const role = document.getElementById('emp-role').value;
+            const phone = document.getElementById('emp-phone').value;
+            const registration = document.getElementById('emp-reg').value;
+
+            if (!name.trim() || !role.trim()) {
+                showToast('Preencha o nome completo e o cargo do funcionário.', 'error');
+                return;
+            }
+
+            db.saveEmployee({
+                id: editingEmployeeId,
+                name,
+                role,
+                phone,
+                registration
+            });
+
+            showToast(editingEmployeeId ? 'Funcionário atualizado com sucesso!' : 'Funcionário cadastrado com sucesso!');
+            editingEmployeeId = null;
+            renderCurrentView();
+        }
+
+        function startEditEmployee(id) {
+            editingEmployeeId = id;
+            renderCurrentView();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function cancelEditEmployee() {
+            editingEmployeeId = null;
+            renderCurrentView();
+        }
+
+        function promptDeleteEmployee(id) {
+            const emp = db.getEmployeeById(id);
+            if (!emp) return;
+
+            const openCautelas = db.getCautelas().filter(c => c.employeeId === id && c.qtyPending > 0);
+            if (openCautelas.length > 0) {
+                showToast(`Não é possível excluir ${emp.name}: existem ${openCautelas.length} cautela(s) em aberto com materiais pendentes de devolução.`, 'error');
+                return;
+            }
+
+            confirmDialog({
+                title: 'Excluir Funcionário',
+                message: `Deseja realmente excluir "${emp.name}" da lista de funcionários ativos? Todo o histórico de retiradas e devoluções anteriores será preservado para auditoria.`,
+                confirmText: 'Sim, Excluir Funcionário',
+                onConfirm: () => {
+                    db.inactivateEmployee(id);
+                    if (editingEmployeeId === id) editingEmployeeId = null;
+                    showToast('Funcionário removido da lista ativa. Histórico preservado.');
+                    renderCurrentView();
+                }
+            });
+        }
+
+        function openEmployeeHistoryModal(employeeId) {
+            const emp = db.getEmployeeById(employeeId);
+            if (!emp) return;
+
+            const cautelas = db.getCautelas().filter(c => c.employeeId === employeeId);
+            const movements = db.getMovements().filter(m => m.employeeId === employeeId);
+            const openItems = cautelas.filter(c => c.qtyPending > 0);
+
+            openModal(`
+                <div class="bg-slate-900 text-white p-6 flex items-center justify-between">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-brand-300">Ficha do Técnico</span>
+                        <h3 class="text-xl font-bold mt-0.5">${escapeHTML(emp.name)}</h3>
+                        <p class="text-xs text-slate-300 mt-1">${escapeHTML(emp.role)} ${emp.registration ? `• Matrícula: ${escapeHTML(emp.registration)}` : ''} ${emp.phone ? `• Tel: ${escapeHTML(emp.phone)}` : ''}</p>
+                    </div>
+                    <button onclick="closeModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div class="p-6 max-h-[75vh] overflow-y-auto space-y-6">
+                    <!-- Materiais Atualmente em Posse -->
+                    <div>
+                        <h4 class="text-sm font-bold uppercase tracking-wider text-slate-700 mb-3 flex items-center gap-2">
+                            <i data-lucide="hard-hat" class="w-4 h-4 text-amber-600"></i>
+                            Materiais Atualmente em Posse (${openItems.length})
+                        </h4>
+                        ${openItems.length === 0 ? `
+                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-500 text-center">
+                                Nenhum material pendente de devolução com este técnico.
+                            </div>
+                        ` : `
+                            <div class="border border-amber-200 bg-amber-50/50 rounded-xl overflow-hidden">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="bg-amber-100/70 text-amber-900 font-bold">
+                                        <tr>
+                                            <th class="p-3">Cautela</th>
+                                            <th class="p-3">Material</th>
+                                            <th class="p-3 text-right">Retirado</th>
+                                            <th class="p-3 text-right">Pendente</th>
+                                            <th class="p-3">Data Retirada</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-amber-200/60">
+                                        ${openItems.map(c => `
+                                            <tr>
+                                                <td class="p-3 font-mono font-bold">${escapeHTML(c.number)}</td>
+                                                <td class="p-3 font-semibold text-slate-800">${escapeHTML(c.materialName)}</td>
+                                                <td class="p-3 text-right">${c.qtyWithdrawn} ${escapeHTML(c.materialUnit)}</td>
+                                                <td class="p-3 text-right font-bold text-amber-800">${c.qtyPending} ${escapeHTML(c.materialUnit)}</td>
+                                                <td class="p-3 text-slate-600">${formatDateTimeBR(c.withdrawnAt)}</td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        `}
+                    </div>
+
+                    <!-- Histórico Completo de Movimentações -->
+                    <div>
+                        <h4 class="text-sm font-bold uppercase tracking-wider text-slate-700 mb-3 flex items-center gap-2">
+                            <i data-lucide="history" class="w-4 h-4 text-brand-600"></i>
+                            Histórico Completo de Retiradas e Devoluções (${movements.length})
+                        </h4>
+                        ${movements.length === 0 ? `
+                            <p class="text-sm text-slate-500 text-center py-4">Nenhuma movimentação registrada para este funcionário.</p>
+                        ` : `
+                            <div class="border border-slate-200 rounded-xl overflow-hidden">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="bg-slate-100 text-slate-600 font-bold">
+                                        <tr>
+                                            <th class="p-3">Ação</th>
+                                            <th class="p-3">Cautela</th>
+                                            <th class="p-3">Data/Hora</th>
+                                            <th class="p-3">Material</th>
+                                            <th class="p-3 text-right">Qtd.</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        ${movements.map(m => `
+                                            <tr>
+                                                <td class="p-3">
+                                                    ${m.type === 'RETIRADA'
+                                                        ? '<span class="text-amber-700 font-bold">Retirada</span>'
+                                                        : '<span class="text-emerald-700 font-bold">Devolução</span>'}
+                                                </td>
+                                                <td class="p-3 font-mono">${escapeHTML(m.cautelaNumber)}</td>
+                                                <td class="p-3 text-slate-600">${formatDateTimeBR(m.dateTime)}</td>
+                                                <td class="p-3 font-medium text-slate-800">${escapeHTML(m.materialName)}</td>
+                                                <td class="p-3 text-right font-bold">${m.quantity} ${escapeHTML(m.materialUnit)}</td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        `}
+                    </div>
+                </div>
+
+                <div class="p-4 bg-slate-50 border-t border-slate-200 flex justify-between items-center">
+                    <button onclick="closeModal(); navigateTo('relatorios', { reportType: 'tecnico', employeeId: '${emp.id}' })" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center gap-1.5">
+                        <i data-lucide="printer" class="w-4 h-4"></i> Gerar Relatório / PDF
+                    </button>
+                    <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100">
+                        Fechar
+                    </button>
+                </div>
+            `, 'max-w-3xl');
+        }
+
+        /**
+         * ============================================================================
+         * 3. TELA: CADASTRO DE MATERIAIS
+         * ============================================================================
+         */
+        let editingMaterialId = null;
+        let materialSearchQuery = '';
+        let materialCategoryFilter = 'TODAS';
+
+        function renderMateriais(container) {
+            const materials = db.getMaterials();
+            const filtered = materials.filter(m => {
+                const matchesSearch =
+                    m.name.toLowerCase().includes(materialSearchQuery.toLowerCase()) ||
+                    m.code.toLowerCase().includes(materialSearchQuery.toLowerCase()) ||
+                    (m.notes && m.notes.toLowerCase().includes(materialSearchQuery.toLowerCase()));
+                const matchesCat = materialCategoryFilter === 'TODAS' || m.category === materialCategoryFilter;
+                return matchesSearch && matchesCat;
+            });
+
+            const editingMat = editingMaterialId ? db.getMaterialById(editingMaterialId) : null;
+
+            container.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 fade-in">
+                    <!-- Formulário Cadastro / Edição -->
+                    <div class="lg:col-span-4">
+                        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs sticky top-24">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                                    <i data-lucide="${editingMat ? 'package-check' : 'package-plus'}" class="w-5 h-5 text-brand-600"></i>
+                                    ${editingMat ? 'Editar Material' : 'Cadastrar Material'}
+                                </h3>
+                                ${editingMat ? `
+                                    <button onclick="cancelEditMaterial()" class="text-xs font-semibold text-slate-500 hover:text-slate-800">Cancelar</button>
+                                ` : ''}
+                            </div>
+
+                            <form onsubmit="handleSaveMaterial(event)" class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Nome do Material *</label>
+                                    <input type="text" id="mat-name" required value="${editingMat ? escapeHTML(editingMat.name) : ''}" placeholder="Ex: Câmera Bullet IP Full HD 2MP" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-hidden">
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Código / ID *</label>
+                                        <input type="text" id="mat-code" required value="${editingMat ? escapeHTML(editingMat.code) : ''}" placeholder="Ex: CAM-001" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase font-mono focus:ring-2 focus:ring-brand-500 outline-hidden">
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Unidade *</label>
+                                        <select id="mat-unit" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-hidden">
+                                            ${MATERIAL_UNITS.map(u => `<option value="${u}" ${editingMat && editingMat.unit === u ? 'selected' : ''}>${u}</option>`).join('')}
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Categoria *</label>
+                                        <select id="mat-category" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 outline-hidden">
+                                            ${MATERIAL_CATEGORIES.map(c => `<option value="${c}" ${editingMat && editingMat.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Qtd. em Estoque *</label>
+                                        <input type="number" step="any" min="0" id="mat-qty" required value="${editingMat ? editingMat.quantity : ''}" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-brand-500 outline-hidden">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Descrição e Observações</label>
+                                    <textarea id="mat-notes" rows="2" placeholder="Marca, modelo, patrimônio ou detalhes técnicos..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-hidden">${editingMat ? escapeHTML(editingMat.notes) : ''}</textarea>
+                                </div>
+
+                                <button type="submit" class="w-full py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2">
+                                    <i data-lucide="save" class="w-4 h-4"></i>
+                                    ${editingMat ? 'Atualizar Material' : 'Salvar Material no Estoque'}
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Lista de Materiais -->
+                    <div class="lg:col-span-8">
+                        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                            <div class="p-5 border-b border-slate-200 space-y-3">
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div>
+                                        <h3 class="font-bold text-slate-800">Estoque de Materiais (${filtered.length})</h3>
+                                        <p class="text-xs text-slate-500">Consulta rápida de saldo disponível e especificações</p>
+                                    </div>
+                                    <div class="flex flex-col sm:flex-row gap-2">
+                                        <select onchange="materialCategoryFilter = this.value; renderCurrentView()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white text-slate-700 outline-hidden">
+                                            <option value="TODAS" ${materialCategoryFilter === 'TODAS' ? 'selected' : ''}>Todas Categorias</option>
+                                            ${MATERIAL_CATEGORIES.map(c => `<option value="${c}" ${materialCategoryFilter === c ? 'selected' : ''}>${c}</option>`).join('')}
+                                        </select>
+                                        <div class="relative w-full sm:w-56">
+                                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                                            <input type="text" value="${escapeHTML(materialSearchQuery)}" oninput="materialSearchQuery = this.value; renderCurrentView()" placeholder="Nome ou código..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-hidden">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            ${filtered.length === 0 ? `
+                                <div class="p-12 text-center">
+                                    <i data-lucide="package-open" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+                                    <p class="font-semibold text-slate-700">Nenhum material encontrado</p>
+                                    <p class="text-xs text-slate-500 mt-1">Cadastre câmeras, sensores, cabos, ferramentas e outros itens ao lado.</p>
+                                </div>
+                            ` : `
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-left border-collapse">
+                                        <thead>
+                                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
+                                                <th class="py-3.5 px-4">Código</th>
+                                                <th class="py-3.5 px-4">Material / Categoria</th>
+                                                <th class="py-3.5 px-4 text-right">Disponível</th>
+                                                <th class="py-3.5 px-4 text-right">Ações</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100 text-sm">
+                                            ${filtered.map(mat => {
+                                                const isZero = Number(mat.quantity) <= 0;
+                                                return `
+                                                    <tr class="hover:bg-slate-50/80 transition-colors">
+                                                        <td class="py-3.5 px-4 font-mono text-xs font-bold text-slate-700 whitespace-nowrap">${escapeHTML(mat.code)}</td>
+                                                        <td class="py-3.5 px-4">
+                                                            <p class="font-bold text-slate-900">${escapeHTML(mat.name)}</p>
+                                                            <div class="flex flex-wrap items-center gap-2 mt-1">
+                                                                <span class="text-[11px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">${escapeHTML(mat.category)}</span>
+                                                                ${mat.notes ? `<span class="text-xs text-slate-500 truncate max-w-xs" title="${escapeHTML(mat.notes)}">${escapeHTML(mat.notes)}</span>` : ''}
+                                                            </div>
+                                                        </td>
+                                                        <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                                                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold ${isZero ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'}">
+                                                                ${mat.quantity} ${escapeHTML(mat.unit)}
+                                                            </span>
+                                                        </td>
+                                                        <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                                                            <div class="inline-flex items-center gap-1.5">
+                                                                <button onclick="startEditMaterial('${mat.id}')" title="Editar material" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition-colors">
+                                                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                                                </button>
+                                                                <button onclick="promptDeleteMaterial('${mat.id}')" title="Excluir material" class="p-2 rounded-xl border border-rose-200 hover:bg-rose-50 text-rose-600 transition-colors">
+                                                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                                                </button>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                `;
+                                            }).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function handleSaveMaterial(e) {
+            e.preventDefault();
+            try {
+                db.saveMaterial({
+                    id: editingMaterialId,
+                    name: document.getElementById('mat-name').value,
+                    code: document.getElementById('mat-code').value,
+                    category: document.getElementById('mat-category').value,
+                    quantity: document.getElementById('mat-qty').value,
+                    unit: document.getElementById('mat-unit').value,
+                    notes: document.getElementById('mat-notes').value
+                });
+
+                showToast(editingMaterialId ? 'Material atualizado com sucesso!' : 'Material cadastrado no estoque!');
+                editingMaterialId = null;
+                renderCurrentView();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        function startEditMaterial(id) {
+            editingMaterialId = id;
+            renderCurrentView();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function cancelEditMaterial() {
+            editingMaterialId = null;
+            renderCurrentView();
+        }
+
+        function promptDeleteMaterial(id) {
+            const mat = db.getMaterialById(id);
+            if (!mat) return;
+
+            const openCautelas = db.getCautelas().filter(c => c.materialId === id && c.qtyPending > 0);
+            if (openCautelas.length > 0) {
+                showToast(`Não é possível excluir "${mat.name}": há itens em posse de técnicos aguardando devolução.`, 'error');
+                return;
+            }
+
+            confirmDialog({
+                title: 'Excluir Material',
+                message: `Tem certeza que deseja excluir o material "${mat.name}" (${mat.code}) do catálogo ativo? O histórico de movimentações passadas será mantido intacto.`,
+                confirmText: 'Sim, Excluir Material',
+                onConfirm: () => {
+                    db.inactivateMaterial(id);
+                    if (editingMaterialId === id) editingMaterialId = null;
+                    showToast('Material removido do catálogo ativo.');
+                    renderCurrentView();
+                }
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 4. TELA: NOVA CAUTELA (RETIRADA DE MATERIAIS)
+         * ============================================================================
+         */
+        function renderNovaCautela(container) {
+            const employees = db.getEmployees();
+            const materials = db.getMaterials();
+            const availableMaterials = materials.filter(m => Number(m.quantity) > 0);
+
+            container.innerHTML = `
+                <div class="max-w-3xl mx-auto fade-in">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="bg-brand-900 text-white p-6">
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 rounded-xl bg-brand-700 flex items-center justify-center">
+                                    <i data-lucide="clipboard-check" class="w-6 h-6 text-emerald-300"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-lg font-bold">Registrar Retirada de Material (Cautela)</h3>
+                                    <p class="text-xs text-brand-200">O sistema gerará um número único de cautela e fará a baixa automática do estoque.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        ${employees.length === 0 || materials.length === 0 ? `
+                            <div class="p-8 text-center space-y-4">
+                                <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
+                                    <i data-lucide="alert-triangle" class="w-7 h-7"></i>
+                                </div>
+                                <h4 class="font-bold text-slate-800 text-lg">Cadastros Necessários</h4>
+                                <p class="text-sm text-slate-600 max-w-md mx-auto">
+                                    Para emitir uma cautela, é necessário ter pelo menos <strong>1 técnico</strong> e <strong>1 material com saldo em estoque</strong> cadastrados.
+                                </p>
+                                <div class="flex flex-wrap justify-center gap-3 pt-2">
+                                    <button onclick="navigateTo('funcionarios')" class="px-5 py-2.5 rounded-xl bg-slate-800 text-white text-sm font-semibold">Cadastrar Técnico</button>
+                                    <button onclick="navigateTo('materiais')" class="px-5 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-semibold">Cadastrar Material</button>
+                                </div>
+                            </div>
+                        ` : `
+                            <form onsubmit="handleConfirmCautela(event)" class="p-6 sm:p-8 space-y-6">
+                                <!-- Técnico Responsável -->
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">1. Técnico Responsável pela Retirada *</label>
+                                    <select id="cautela-employee" required class="w-full px-4 py-3.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:ring-2 focus:ring-brand-500 outline-hidden">
+                                        <option value="">-- Selecione o técnico --</option>
+                                        ${employees.map(emp => `
+                                            <option value="${emp.id}">${escapeHTML(emp.name)} (${escapeHTML(emp.role)}${emp.registration ? ` - Mat: ${escapeHTML(emp.registration)}` : ''})</option>
+                                        `).join('')}
+                                    </select>
+                                </div>
+
+                                <!-- Material a ser retirado -->
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">2. Material / Equipamento *</label>
+                                    <select id="cautela-material" required onchange="onCautelaMaterialChange()" class="w-full px-4 py-3.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:ring-2 focus:ring-brand-500 outline-hidden">
+                                        <option value="">-- Selecione o material disponível --</option>
+                                        ${availableMaterials.map(mat => `
+                                            <option value="${mat.id}" data-qty="${mat.quantity}" data-unit="${escapeHTML(mat.unit)}">
+                                                [${escapeHTML(mat.code)}] ${escapeHTML(mat.name)} — Disponível: ${mat.quantity} ${escapeHTML(mat.unit)}
+                                            </option>
+                                        `).join('')}
+                                    </select>
+                                    <div id="cautela-stock-hint" class="mt-2 hidden text-xs font-semibold px-3 py-2 rounded-lg bg-brand-50 text-brand-800 border border-brand-200"></div>
+                                </div>
+
+                                <!-- Quantidade e Data/Hora -->
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                                    <div>
+                                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">3. Quantidade Retirada *</label>
+                                        <div class="relative">
+                                            <input type="number" step="any" min="0.01" id="cautela-qty" required placeholder="Ex: 1" class="w-full px-4 py-3.5 rounded-xl border border-slate-300 text-base font-extrabold text-slate-900 focus:ring-2 focus:ring-brand-500 outline-hidden">
+                                            <span id="cautela-unit-label" class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold uppercase text-slate-400">UN</span>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">4. Data e Horário *</label>
+                                        <input type="datetime-local" id="cautela-datetime" required value="${getCurrentLocalDateTimeInput()}" class="w-full px-4 py-3.5 rounded-xl border border-slate-300 text-sm font-medium bg-slate-50 focus:bg-white focus:ring-2 focus:ring-brand-500 outline-hidden">
+                                    </div>
+                                </div>
+
+                                <!-- Observações -->
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">5. Observações / Cliente ou Ordem de Serviço (Opcional)</label>
+                                    <textarea id="cautela-notes" rows="3" placeholder="Ex: Instalação cliente Condomínio Solar / Uso em manutenção externa / Número de série..." class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-hidden"></textarea>
+                                </div>
+
+                                <!-- Botão Grande CONFIRMAR RETIRADA -->
+                                <div class="pt-2">
+                                    <button type="submit" class="w-full py-4 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-extrabold text-base tracking-wide shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-3">
+                                        <i data-lucide="check-circle" class="w-6 h-6"></i>
+                                        CONFIRMAR RETIRADA
+                                    </button>
+                                </div>
+                            </form>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        function onCautelaMaterialChange() {
+            const select = document.getElementById('cautela-material');
+            const option = select.options[select.selectedIndex];
+            const hint = document.getElementById('cautela-stock-hint');
+            const qtyInput = document.getElementById('cautela-qty');
+            const unitLabel = document.getElementById('cautela-unit-label');
+
+            if (option && option.value) {
+                const maxQty = option.getAttribute('data-qty');
+                const unit = option.getAttribute('data-unit');
+                hint.textContent = `Saldo atual no estoque: ${maxQty} ${unit}(s).`;
+                hint.classList.remove('hidden');
+                qtyInput.max = maxQty;
+                unitLabel.textContent = unit;
+            } else {
+                hint.classList.add('hidden');
+                qtyInput.removeAttribute('max');
+                unitLabel.textContent = 'UN';
+            }
+        }
+
+        function handleConfirmCautela(e) {
+            e.preventDefault();
+            try {
+                const employeeId = document.getElementById('cautela-employee').value;
+                const materialId = document.getElementById('cautela-material').value;
+                const quantity = document.getElementById('cautela-qty').value;
+                const dtLocal = document.getElementById('cautela-datetime').value;
+                const notes = document.getElementById('cautela-notes').value;
+
+                const isoDateTime = dtLocal ? new Date(dtLocal).toISOString() : new Date().toISOString();
+
+                const created = db.createCautela({
+                    employeeId,
+                    materialId,
+                    quantity,
+                    dateTime: isoDateTime,
+                    notes
+                });
+
+                updateBadges();
+                showToast(`Cautela ${created.number} registrada com sucesso!`);
+
+                // Exibir comprovante imediato com opção de imprimir ou fechar
+                openCautelaReceiptModal(created.id, true);
+                renderCurrentView();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 5. TELA: DEVOLUÇÃO DE MATERIAIS
+         * ============================================================================
+         */
+        let devolucaoSearch = '';
+        let devolucaoTechFilter = 'TODOS';
+
+        function renderDevolucoes(container) {
+            const openCautelas = db.getCautelas().filter(c => c.qtyPending > 0);
+            const employees = db.getEmployees(true);
+
+            // Técnicos que possuem cautelas em aberto
+            const techsWithOpen = [...new Map(openCautelas.map(c => [c.employeeId, { id: c.employeeId, name: c.employeeName }])).values()];
+
+            const filtered = openCautelas.filter(c => {
+                const matchesTech = devolucaoTechFilter === 'TODOS' || c.employeeId === devolucaoTechFilter;
+                const matchesSearch =
+                    c.number.toLowerCase().includes(devolucaoSearch.toLowerCase()) ||
+                    c.employeeName.toLowerCase().includes(devolucaoSearch.toLowerCase()) ||
+                    c.materialName.toLowerCase().includes(devolucaoSearch.toLowerCase()) ||
+                    c.materialCode.toLowerCase().includes(devolucaoSearch.toLowerCase());
+                return matchesTech && matchesSearch;
+            });
+
+            container.innerHTML = `
+                <div class="space-y-6 fade-in">
+                    <!-- Barra de Filtros -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <h3 class="font-bold text-slate-800">Cautelas em Aberto para Devolução (${filtered.length})</h3>
+                            <p class="text-xs text-slate-500">Localize a cautela do técnico para devolver total ou parcialmente os materiais</p>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row gap-3">
+                            <select onchange="devolucaoTechFilter = this.value; renderCurrentView()" class="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white text-slate-700 outline-hidden">
+                                <option value="TODOS" ${devolucaoTechFilter === 'TODOS' ? 'selected' : ''}>Todos os Técnicos</option>
+                                ${techsWithOpen.map(t => `<option value="${t.id}" ${devolucaoTechFilter === t.id ? 'selected' : ''}>${escapeHTML(t.name)}</option>`).join('')}
+                            </select>
+
+                            <div class="relative w-full sm:w-64">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                                <input type="text" value="${escapeHTML(devolucaoSearch)}" oninput="devolucaoSearch = this.value; renderCurrentView()" placeholder="Nº cautela, técnico, item..." class="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-hidden">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Lista de Cautelas Pendentes -->
+                    ${filtered.length === 0 ? `
+                        <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-2xs">
+                            <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+                                <i data-lucide="check-circle-2" class="w-7 h-7"></i>
+                            </div>
+                            <h4 class="font-bold text-slate-800 text-base">Nenhuma cautela pendente encontrada</h4>
+                            <p class="text-xs text-slate-500 mt-1">Todos os materiais retirados já foram devolvidos ou não há registros para o filtro aplicado.</p>
+                        </div>
+                    ` : `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            ${filtered.map(c => `
+                                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs hover:border-brand-300 transition-all flex flex-col justify-between gap-4">
+                                    <div>
+                                        <div class="flex items-center justify-between gap-2 mb-3">
+                                            <span class="font-mono text-xs font-extrabold bg-slate-900 text-white px-2.5 py-1 rounded-lg">${escapeHTML(c.number)}</span>
+                                            <span class="text-xs font-bold px-2.5 py-1 rounded-full ${c.status === 'Parcialmente Devolvida' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}">
+                                                ${escapeHTML(c.status)}
+                                            </span>
+                                        </div>
+
+                                        <h4 class="font-bold text-slate-900 text-base">${escapeHTML(c.materialName)}</h4>
+                                        <p class="text-xs font-mono text-slate-500 mb-3">Cód: ${escapeHTML(c.materialCode)}</p>
+
+                                        <div class="bg-slate-50 rounded-xl p-3 space-y-1.5 text-xs border border-slate-100">
+                                            <div class="flex justify-between">
+                                                <span class="text-slate-500">Técnico:</span>
+                                                <span class="font-bold text-slate-800">${escapeHTML(c.employeeName)}</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span class="text-slate-500">Retirada em:</span>
+                                                <span class="font-medium text-slate-700">${formatDateTimeBR(c.withdrawnAt)}</span>
+                                            </div>
+                                            <div class="flex justify-between pt-1 border-t border-slate-200">
+                                                <span class="text-slate-500">Qtd. Retirada / Já Devolvida:</span>
+                                                <span class="font-semibold text-slate-700">${c.qtyWithdrawn} / ${c.qtyReturned} ${escapeHTML(c.materialUnit)}</span>
+                                            </div>
+                                            <div class="flex justify-between text-sm pt-1">
+                                                <span class="font-bold text-amber-800">Pendente de Devolução:</span>
+                                                <span class="font-extrabold text-amber-700">${c.qtyPending} ${escapeHTML(c.materialUnit)}</span>
+                                            </div>
+                                        </div>
+
+                                        ${c.notes ? `<p class="text-xs text-slate-500 mt-2.5 italic">"${escapeHTML(c.notes)}"</p>` : ''}
+                                    </div>
+
+                                    <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                                        <button onclick="openReturnModal('${c.id}')" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-1.5">
+                                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i> DEVOLVER MATERIAL
+                                        </button>
+                                        <button onclick="openCautelaReceiptModal('${c.id}')" title="Imprimir Cautela" class="p-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600">
+                                            <i data-lucide="printer" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        function openReturnModal(cautelaId) {
+            const c = db.getCautelaById(cautelaId);
+            if (!c) return;
+
+            openModal(`
+                <div class="bg-emerald-700 text-white p-6 flex items-center justify-between">
+                    <div>
+                        <span class="text-xs font-mono font-bold bg-emerald-900/60 px-2.5 py-0.5 rounded-md">${escapeHTML(c.number)}</span>
+                        <h3 class="text-lg font-bold mt-1.5">Registrar Devolução de Material</h3>
+                    </div>
+                    <button onclick="closeModal()" class="p-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <form onsubmit="handleConfirmReturn(event, '${c.id}')" class="p-6 space-y-5">
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2 text-sm">
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Técnico:</span>
+                            <span class="font-bold text-slate-900">${escapeHTML(c.employeeName)}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Material:</span>
+                            <span class="font-bold text-slate-900">${escapeHTML(c.materialName)} (${escapeHTML(c.materialCode)})</span>
+                        </div>
+                        <div class="flex justify-between border-t border-slate-200 pt-2">
+                            <span class="font-bold text-amber-800">Quantidade Pendente:</span>
+                            <span class="font-extrabold text-amber-700 text-base">${c.qtyPending} ${escapeHTML(c.materialUnit)}</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-bold uppercase text-slate-700">Quantidade a Devolver Agora *</label>
+                            <button type="button" onclick="document.getElementById('return-qty').value = '${c.qtyPending}'" class="text-xs font-bold text-brand-600 hover:text-brand-800">
+                                Devolver Tudo (${c.qtyPending})
+                            </button>
+                        </div>
+                        <input type="number" step="any" min="0.01" max="${c.qtyPending}" id="return-qty" required value="${c.qtyPending}" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base font-extrabold text-slate-900 focus:ring-2 focus:ring-emerald-500 outline-hidden">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-700 mb-1.5">Data e Horário da Devolução *</label>
+                        <input type="datetime-local" id="return-datetime" required value="${getCurrentLocalDateTimeInput()}" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm bg-slate-50 focus:bg-white outline-hidden">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-700 mb-1.5">Observações da Devolução (Opcional)</label>
+                        <input type="text" id="return-notes" placeholder="Ex: Equipamento testado e sem avarias / Sobra de instalação..." class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm outline-hidden">
+                    </div>
+
+                    <div class="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-2">
+                        <button type="button" onclick="closeModal()" class="px-5 py-3 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2">
+                            <i data-lucide="check" class="w-4 h-4"></i> Confirmar Devolução
+                        </button>
+                    </div>
+                </form>
+            `, 'max-w-lg');
+        }
+
+        function handleConfirmReturn(e, cautelaId) {
+            e.preventDefault();
+            try {
+                const returnQty = document.getElementById('return-qty').value;
+                const dtLocal = document.getElementById('return-datetime').value;
+                const notes = document.getElementById('return-notes').value;
+                const isoDateTime = dtLocal ? new Date(dtLocal).toISOString() : new Date().toISOString();
+
+                const updated = db.registerReturn({
+                    cautelaId,
+                    returnQty,
+                    dateTime: isoDateTime,
+                    notes
+                });
+
+                closeModal();
+                updateBadges();
+                showToast(`Devolução registrada! Estoque atualizado automaticamente (${updated.status}).`);
+                renderCurrentView();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 6. TELA: MATERIAIS EM POSSE DOS TÉCNICOS
+         * ============================================================================
+         */
+        let posseSearchQuery = '';
+        let posseSelectedTechId = null;
+
+        function renderMateriaisTecnicos(container) {
+            const openCautelas = db.getCautelas().filter(c => c.qtyPending > 0);
+
+            const filtered = openCautelas.filter(c => {
+                const matchesTech = !posseSelectedTechId || c.employeeId === posseSelectedTechId;
+                const matchesSearch =
+                    c.employeeName.toLowerCase().includes(posseSearchQuery.toLowerCase()) ||
+                    c.materialName.toLowerCase().includes(posseSearchQuery.toLowerCase()) ||
+                    c.number.toLowerCase().includes(posseSearchQuery.toLowerCase());
+                return matchesTech && matchesSearch;
+            });
+
+            // Agrupamento resumido por técnico para cards superiores
+            const techSummaryMap = new Map();
+            openCautelas.forEach(c => {
+                if (!techSummaryMap.has(c.employeeId)) {
+                    techSummaryMap.set(c.employeeId, {
+                        id: c.employeeId,
+                        name: c.employeeName,
+                        cautelasCount: 0,
+                        totalUnits: 0
+                    });
+                }
+                const entry = techSummaryMap.get(c.employeeId);
+                entry.cautelasCount += 1;
+                entry.totalUnits += Number(c.qtyPending);
+            });
+            const techSummaries = Array.from(techSummaryMap.values());
+
+            container.innerHTML = `
+                <div class="space-y-6 fade-in">
+                    <!-- Resumo por Técnico (Clique para filtrar) -->
+                    ${techSummaries.length > 0 ? `
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Técnicos com Materiais em Campo (Clique para filtrar)</h3>
+                                ${posseSelectedTechId ? `
+                                    <button onclick="posseSelectedTechId = null; renderCurrentView()" class="text-xs font-bold text-brand-600 hover:underline">Mostrar Todos</button>
+                                ` : ''}
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                ${techSummaries.map(t => {
+                                    const isSelected = posseSelectedTechId === t.id;
+                                    return `
+                                        <div onclick="posseSelectedTechId = '${isSelected ? '' : t.id}' || null; renderCurrentView()" class="p-4 rounded-2xl border cursor-pointer transition-all ${isSelected ? 'bg-brand-600 text-white border-brand-700 shadow-md' : 'bg-white text-slate-800 border-slate-200 hover:border-brand-300'}">
+                                            <div class="flex items-center gap-2.5">
+                                                <div class="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm ${isSelected ? 'bg-brand-500 text-white' : 'bg-brand-50 text-brand-700'}">
+                                                    ${escapeHTML(t.name.charAt(0).toUpperCase())}
+                                                </div>
+                                                <div class="min-w-0">
+                                                    <p class="font-bold text-sm truncate">${escapeHTML(t.name)}</p>
+                                                    <p class="text-xs ${isSelected ? 'text-brand-100' : 'text-slate-500'}">${t.cautelasCount} cautela(s) • ${t.totalUnits} item(ns)</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <!-- Tabela Detalhada de Materiais em Posse -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                        <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <h3 class="font-bold text-slate-800">
+                                    Materiais em Posse dos Técnicos (${filtered.length})
+                                </h3>
+                                <p class="text-xs text-slate-500">Clique no nome do técnico para filtrar todos os materiais sob sua responsabilidade</p>
+                            </div>
+
+                            <div class="relative w-full sm:w-64">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                                <input type="text" value="${escapeHTML(posseSearchQuery)}" oninput="posseSearchQuery = this.value; renderCurrentView()" placeholder="Filtrar técnico, material..." class="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-hidden">
+                            </div>
+                        </div>
+
+                        ${filtered.length === 0 ? `
+                            <div class="p-12 text-center">
+                                <i data-lucide="shield-check" class="w-10 h-10 text-emerald-500 mx-auto mb-2"></i>
+                                <p class="font-bold text-slate-700">Nenhum material pendente em posse dos técnicos</p>
+                                <p class="text-xs text-slate-500 mt-1">Todo o estoque está devidamente recolhido no almoxarifado.</p>
+                            </div>
+                        ` : `
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
+                                            <th class="py-3.5 px-4">Nº Cautela</th>
+                                            <th class="py-3.5 px-4">Técnico Responsável</th>
+                                            <th class="py-3.5 px-4">Material em Posse</th>
+                                            <th class="py-3.5 px-4 text-right">Retirada</th>
+                                            <th class="py-3.5 px-4 text-right">Devolvida</th>
+                                            <th class="py-3.5 px-4 text-right">Pendente</th>
+                                            <th class="py-3.5 px-4">Data Retirada</th>
+                                            <th class="py-3.5 px-4 text-right">Ação</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 text-sm">
+                                        ${filtered.map(c => `
+                                            <tr class="hover:bg-slate-50 transition-colors">
+                                                <td class="py-3.5 px-4 font-mono text-xs font-bold text-slate-700 whitespace-nowrap">${escapeHTML(c.number)}</td>
+                                                <td class="py-3.5 px-4">
+                                                    <button onclick="posseSelectedTechId = '${c.employeeId}'; renderCurrentView()" class="font-bold text-brand-700 hover:underline text-left">
+                                                        ${escapeHTML(c.employeeName)}
+                                                    </button>
+                                                </td>
+                                                <td class="py-3.5 px-4">
+                                                    <span class="font-semibold text-slate-800">${escapeHTML(c.materialName)}</span>
+                                                    <span class="text-xs text-slate-400 block">Cód: ${escapeHTML(c.materialCode)}</span>
+                                                </td>
+                                                <td class="py-3.5 px-4 text-right text-slate-600 whitespace-nowrap">${c.qtyWithdrawn} ${escapeHTML(c.materialUnit)}</td>
+                                                <td class="py-3.5 px-4 text-right text-emerald-700 font-medium whitespace-nowrap">${c.qtyReturned} ${escapeHTML(c.materialUnit)}</td>
+                                                <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                                                    <span class="inline-flex px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-extrabold text-xs">
+                                                        ${c.qtyPending} ${escapeHTML(c.materialUnit)}
+                                                    </span>
+                                                </td>
+                                                <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">${formatDateTimeBR(c.withdrawnAt)}</td>
+                                                <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                                                    <button onclick="openReturnModal('${c.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">
+                                                        Devolver
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        /**
+         * ============================================================================
+         * 7. TELA: HISTÓRICO COMPLETO
+         * ============================================================================
+         */
+        let histFilterType = 'TODOS';
+        let histFilterTech = 'TODOS';
+        let histFilterMat = 'TODOS';
+        let histDateStart = '';
+        let histDateEnd = '';
+
+        function renderHistorico(container) {
+            const movements = db.getMovements();
+            const allEmployees = db.getEmployees(true);
+            const allMaterials = db.getMaterials(true);
+
+            const filtered = movements.filter(m => {
+                if (histFilterType !== 'TODOS' && m.type !== histFilterType) return false;
+                if (histFilterTech !== 'TODOS' && m.employeeId !== histFilterTech) return false;
+                if (histFilterMat !== 'TODOS' && m.materialId !== histFilterMat) return false;
+
+                if (histDateStart) {
+                    const mDate = new Date(m.dateTime).toISOString().slice(0, 10);
+                    if (mDate < histDateStart) return false;
+                }
+                if (histDateEnd) {
+                    const mDate = new Date(m.dateTime).toISOString().slice(0, 10);
+                    if (mDate > histDateEnd) return false;
+                }
+                return true;
+            });
+
+            container.innerHTML = `
+                <div class="space-y-6 fade-in">
+                    <!-- Painel de Filtros -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                                <i data-lucide="filter" class="w-4 h-4 text-brand-600"></i>
+                                Filtros do Histórico de Movimentações
+                            </h3>
+                            <button onclick="resetHistoryFilters()" class="text-xs font-semibold text-slate-500 hover:text-brand-600">Limpar Filtros</button>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Tipo</label>
+                                <select onchange="histFilterType = this.value; renderCurrentView()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                                    <option value="TODOS" ${histFilterType === 'TODOS' ? 'selected' : ''}>Todas Movimentações</option>
+                                    <option value="RETIRADA" ${histFilterType === 'RETIRADA' ? 'selected' : ''}>Apenas Retiradas</option>
+                                    <option value="DEVOLUCAO" ${histFilterType === 'DEVOLUCAO' ? 'selected' : ''}>Apenas Devoluções</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Técnico</label>
+                                <select onchange="histFilterTech = this.value; renderCurrentView()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                                    <option value="TODOS">Todos os Técnicos</option>
+                                    ${allEmployees.map(e => `<option value="${e.id}" ${histFilterTech === e.id ? 'selected' : ''}>${escapeHTML(e.name)}</option>`).join('')}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Material</label>
+                                <select onchange="histFilterMat = this.value; renderCurrentView()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                                    <option value="TODOS">Todos os Materiais</option>
+                                    ${allMaterials.map(m => `<option value="${m.id}" ${histFilterMat === m.id ? 'selected' : ''}>[${escapeHTML(m.code)}] ${escapeHTML(m.name)}</option>`).join('')}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Data Inicial</label>
+                                <input type="date" value="${histDateStart}" onchange="histDateStart = this.value; renderCurrentView()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                            </div>
+
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Data Final</label>
+                                <input type="date" value="${histDateEnd}" onchange="histDateEnd = this.value; renderCurrentView()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tabela de Histórico -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                        <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+                            <h4 class="font-bold text-slate-800">Registros Encontrados (${filtered.length})</h4>
+                        </div>
+
+                        ${filtered.length === 0 ? `
+                            <div class="p-12 text-center text-slate-500 text-sm">
+                                Nenhuma movimentação encontrada para os filtros selecionados.
+                            </div>
+                        ` : `
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase text-slate-500">
+                                            <th class="py-3.5 px-4">Movimento</th>
+                                            <th class="py-3.5 px-4">Nº Cautela</th>
+                                            <th class="py-3.5 px-4">Data / Hora</th>
+                                            <th class="py-3.5 px-4">Técnico</th>
+                                            <th class="py-3.5 px-4">Material</th>
+                                            <th class="py-3.5 px-4 text-right">Qtd.</th>
+                                            <th class="py-3.5 px-4">Observações</th>
+                                            <th class="py-3.5 px-4 text-right">Comprovante</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 text-sm">
+                                        ${filtered.map(m => `
+                                            <tr class="hover:bg-slate-50 transition-colors">
+                                                <td class="py-3.5 px-4 whitespace-nowrap">
+                                                    ${m.type === 'RETIRADA'
+                                                        ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Retirada</span>'
+                                                        : '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Devolução</span>'}
+                                                </td>
+                                                <td class="py-3.5 px-4 font-mono text-xs font-bold text-slate-700 whitespace-nowrap">${escapeHTML(m.cautelaNumber)}</td>
+                                                <td class="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">${formatDateTimeBR(m.dateTime)}</td>
+                                                <td class="py-3.5 px-4 font-semibold text-slate-800">${escapeHTML(m.employeeName)}</td>
+                                                <td class="py-3.5 px-4">
+                                                    <span class="font-medium text-slate-800">${escapeHTML(m.materialName)}</span>
+                                                    <span class="text-xs text-slate-400 ml-1">(${escapeHTML(m.materialCode)})</span>
+                                                </td>
+                                                <td class="py-3.5 px-4 text-right font-bold whitespace-nowrap">${m.quantity} ${escapeHTML(m.materialUnit)}</td>
+                                                <td class="py-3.5 px-4 text-xs text-slate-500 max-w-xs truncate" title="${escapeHTML(m.notes)}">${escapeHTML(m.notes || '-')}</td>
+                                                <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                                                    <button onclick="openCautelaReceiptModal('${m.cautelaId}')" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-xs inline-flex items-center gap-1">
+                                                        <i data-lucide="printer" class="w-3.5 h-3.5"></i> Cautela
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        function resetHistoryFilters() {
+            histFilterType = 'TODOS';
+            histFilterTech = 'TODOS';
+            histFilterMat = 'TODOS';
+            histDateStart = '';
+            histDateEnd = '';
+            renderCurrentView();
+        }
+
+        /**
+         * ============================================================================
+         * 8. TELA: RELATÓRIOS GERENCIAIS, IMPRESSÃO E EXPORTAÇÃO PDF
+         * ============================================================================
+         */
+        let selectedReportType = 'posse_geral';
+        let reportEmployeeId = '';
+        let reportStartDate = '';
+        let reportEndDate = '';
+
+        function renderRelatorios(container) {
+            if (routeParams.reportType) {
+                selectedReportType = routeParams.reportType;
+                routeParams.reportType = null;
+            }
+            if (routeParams.employeeId) {
+                reportEmployeeId = routeParams.employeeId;
+                routeParams.employeeId = null;
+            }
+
+            const employees = db.getEmployees(true);
+            if (!reportEmployeeId && employees.length > 0) {
+                reportEmployeeId = employees[0].id;
+            }
+
+            const reportHTML = buildReportDocumentHTML();
+
+            container.innerHTML = `
+                <div class="space-y-6 fade-in">
+                    <!-- Configuração do Relatório -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-5">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-lg">Central de Relatórios e Documentos</h3>
+                                <p class="text-xs text-slate-500">Gere relatórios gerenciais para impressão direta ou exportação em arquivo PDF</p>
+                            </div>
+                            <div class="flex flex-wrap gap-2.5">
+                                <button onclick="printReportNow()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-2 shadow-xs">
+                                    <i data-lucide="printer" class="w-4 h-4"></i> Imprimir Relatório
+                                </button>
+                                <button onclick="downloadReportPDF()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center gap-2 shadow-xs">
+                                    <i data-lucide="file-down" class="w-4 h-4"></i> Salvar em PDF
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Tipo de Relatório</label>
+                                <select onchange="selectedReportType = this.value; renderCurrentView()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+                                    <option value="posse_geral" ${selectedReportType === 'posse_geral' ? 'selected' : ''}>1. Geral de Materiais em Posse dos Técnicos</option>
+                                    <option value="tecnico" ${selectedReportType === 'tecnico' ? 'selected' : ''}>2. Relatório Individual por Técnico</option>
+                                    <option value="estoque" ${selectedReportType === 'estoque' ? 'selected' : ''}>3. Posição Atual de Estoque (Inventário)</option>
+                                    <option value="movimentacoes" ${selectedReportType === 'movimentacoes' ? 'selected' : ''}>4. Histórico de Movimentações por Período</option>
+                                </select>
+                            </div>
+
+                            ${selectedReportType === 'tecnico' ? `
+                                <div>
+                                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Selecionar Técnico</label>
+                                    <select onchange="reportEmployeeId = this.value; renderCurrentView()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+                                        ${employees.length === 0 ? '<option value="">Nenhum técnico cadastrado</option>' : ''}
+                                        ${employees.map(e => `<option value="${e.id}" ${reportEmployeeId === e.id ? 'selected' : ''}>${escapeHTML(e.name)} (${escapeHTML(e.role)})</option>`).join('')}
+                                    </select>
+                                </div>
+                            ` : ''}
+
+                            ${selectedReportType === 'movimentacoes' ? `
+                                <div>
+                                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Data Inicial</label>
+                                    <input type="date" value="${reportStartDate}" onchange="reportStartDate = this.value; renderCurrentView()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Data Final</label>
+                                    <input type="date" value="${reportEndDate}" onchange="reportEndDate = this.value; renderCurrentView()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Pré-visualização do Documento A4 -->
+                    <div class="bg-slate-200/70 p-4 sm:p-8 rounded-2xl border border-slate-300 overflow-x-auto">
+                        <div id="report-preview-paper" class="bg-white max-w-4xl mx-auto p-8 sm:p-10 rounded-xl shadow-md text-slate-900">
+                            ${reportHTML}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function buildReportDocumentHTML() {
+            const nowStr = formatDateTimeBR(new Date().toISOString());
+            let title = '';
+            let subtitle = '';
+            let bodyContent = '';
+
+            if (selectedReportType === 'posse_geral') {
+                title = 'RELATÓRIO GERAL DE MATERIAIS EM POSSE DOS TÉCNICOS';
+                subtitle = 'Equipamentos e insumos atualmente sob responsabilidade da equipe técnica';
+                const openCautelas = db.getCautelas().filter(c => c.qtyPending > 0);
+
+                bodyContent = openCautelas.length === 0
+                    ? `<p class="text-sm text-slate-500 py-8 text-center">Nenhum material pendente em posse dos técnicos na data de emissão.</p>`
+                    : `
+                        <table class="w-full text-left border-collapse text-xs mt-4">
+                            <thead>
+                                <tr class="border-y-2 border-slate-800 bg-slate-100 font-bold uppercase">
+                                    <th class="py-2 px-2">Cautela</th>
+                                    <th class="py-2 px-2">Técnico</th>
+                                    <th class="py-2 px-2">Cód.</th>
+                                    <th class="py-2 px-2">Material</th>
+                                    <th class="py-2 px-2 text-right">Retirada</th>
+                                    <th class="py-2 px-2 text-right">Pendente</th>
+                                    <th class="py-2 px-2">Data Saída</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200">
+                                ${openCautelas.map(c => `
+                                    <tr>
+                                        <td class="py-2 px-2 font-mono font-bold">${escapeHTML(c.number)}</td>
+                                        <td class="py-2 px-2 font-semibold">${escapeHTML(c.employeeName)}</td>
+                                        <td class="py-2 px-2 font-mono">${escapeHTML(c.materialCode)}</td>
+                                        <td class="py-2 px-2">${escapeHTML(c.materialName)}</td>
+                                        <td class="py-2 px-2 text-right">${c.qtyWithdrawn} ${escapeHTML(c.materialUnit)}</td>
+                                        <td class="py-2 px-2 text-right font-bold">${c.qtyPending} ${escapeHTML(c.materialUnit)}</td>
+                                        <td class="py-2 px-2">${formatDateTimeBR(c.withdrawnAt)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                        <div class="mt-4 text-right text-xs font-bold">
+                            Total de cautelas em aberto: ${openCautelas.length}
+                        </div>
+                    `;
+            } else if (selectedReportType === 'tecnico') {
+                const emp = db.getEmployeeById(reportEmployeeId);
+                title = 'FICHA INDIVIDUAL DE CONTROLE DE MATERIAIS POR TÉCNICO';
+                subtitle = emp ? `Técnico: ${emp.name} | Cargo: ${emp.role}${emp.registration ? ` | Matrícula: ${emp.registration}` : ''}` : 'Técnico não selecionado';
+
+                if (!emp) {
+                    bodyContent = `<p class="text-sm text-slate-500 py-8 text-center">Cadastre ou selecione um técnico para gerar este relatório.</p>`;
+                } else {
+                    const empCautelas = db.getCautelas().filter(c => c.employeeId === emp.id);
+                    const pendentes = empCautelas.filter(c => c.qtyPending > 0);
+
+                    bodyContent = `
+                        <div class="mt-4 space-y-6">
+                            <div>
+                                <h4 class="text-xs font-bold uppercase tracking-wider bg-slate-100 p-2 border-l-4 border-brand-700">1. Materiais Atualmente em Posse (${pendentes.length})</h4>
+                                ${pendentes.length === 0 ? `<p class="text-xs text-slate-500 py-3">Nenhum item pendente de devolução.</p>` : `
+                                    <table class="w-full text-left border-collapse text-xs mt-2">
+                                        <thead>
+                                            <tr class="border-b border-slate-400 font-bold">
+                                                <th class="py-2 px-2">Cautela</th>
+                                                <th class="py-2 px-2">Material</th>
+                                                <th class="py-2 px-2 text-right">Retirado</th>
+                                                <th class="py-2 px-2 text-right">Pendente</th>
+                                                <th class="py-2 px-2">Data Retirada</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-200">
+                                            ${pendentes.map(c => `
+                                                <tr>
+                                                    <td class="py-2 px-2 font-mono font-bold">${escapeHTML(c.number)}</td>
+                                                    <td class="py-2 px-2">${escapeHTML(c.materialName)} (${escapeHTML(c.materialCode)})</td>
+                                                    <td class="py-2 px-2 text-right">${c.qtyWithdrawn} ${escapeHTML(c.materialUnit)}</td>
+                                                    <td class="py-2 px-2 text-right font-bold">${c.qtyPending} ${escapeHTML(c.materialUnit)}</td>
+                                                    <td class="py-2 px-2">${formatDateTimeBR(c.withdrawnAt)}</td>
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                `}
+                            </div>
+
+                            <div>
+                                <h4 class="text-xs font-bold uppercase tracking-wider bg-slate-100 p-2 border-l-4 border-slate-700">2. Histórico Geral de Cautelas do Técnico (${empCautelas.length})</h4>
+                                ${empCautelas.length === 0 ? `<p class="text-xs text-slate-500 py-3">Nenhuma cautela registrada.</p>` : `
+                                    <table class="w-full text-left border-collapse text-xs mt-2">
+                                        <thead>
+                                            <tr class="border-b border-slate-400 font-bold">
+                                                <th class="py-2 px-2">Cautela</th>
+                                                <th class="py-2 px-2">Material</th>
+                                                <th class="py-2 px-2 text-right">Retirado</th>
+                                                <th class="py-2 px-2 text-right">Devolvido</th>
+                                                <th class="py-2 px-2">Status</th>
+                                                <th class="py-2 px-2">Data</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-200">
+                                            ${empCautelas.map(c => `
+                                                <tr>
+                                                    <td class="py-2 px-2 font-mono">${escapeHTML(c.number)}</td>
+                                                    <td class="py-2 px-2">${escapeHTML(c.materialName)}</td>
+                                                    <td class="py-2 px-2 text-right">${c.qtyWithdrawn} ${escapeHTML(c.materialUnit)}</td>
+                                                    <td class="py-2 px-2 text-right">${c.qtyReturned} ${escapeHTML(c.materialUnit)}</td>
+                                                    <td class="py-2 px-2 font-semibold">${escapeHTML(c.status)}</td>
+                                                    <td class="py-2 px-2">${formatDateBR(c.withdrawnAt)}</td>
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                `}
+                            </div>
+
+                            <div class="pt-10 grid grid-cols-2 gap-10 text-center text-xs">
+                                <div>
+                                    <div class="border-t border-slate-800 pt-1.5 font-semibold">${escapeHTML(emp.name)}</div>
+                                    <div class="text-slate-500">Assinatura do Técnico</div>
+                                </div>
+                                <div>
+                                    <div class="border-t border-slate-800 pt-1.5 font-semibold">Almoxarifado / Controle</div>
+                                    <div class="text-slate-500">Assinatura do Responsável</div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            } else if (selectedReportType === 'estoque') {
+                title = 'RELATÓRIO DE POSIÇÃO ATUAL DE ESTOQUE';
+                subtitle = 'Inventário físico disponível no almoxarifado';
+                const materials = db.getMaterials();
+
+                bodyContent = materials.length === 0
+                    ? `<p class="text-sm text-slate-500 py-8 text-center">Nenhum material cadastrado no estoque.</p>`
+                    : `
+                        <table class="w-full text-left border-collapse text-xs mt-4">
+                            <thead>
+                                <tr class="border-y-2 border-slate-800 bg-slate-100 font-bold uppercase">
+                                    <th class="py-2 px-2">Código</th>
+                                    <th class="py-2 px-2">Material</th>
+                                    <th class="py-2 px-2">Categoria</th>
+                                    <th class="py-2 px-2">Unidade</th>
+                                    <th class="py-2 px-2 text-right">Saldo Disponível</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200">
+                                ${materials.map(m => `
+                                    <tr>
+                                        <td class="py-2 px-2 font-mono font-bold">${escapeHTML(m.code)}</td>
+                                        <td class="py-2 px-2 font-semibold">${escapeHTML(m.name)}</td>
+                                        <td class="py-2 px-2">${escapeHTML(m.category)}</td>
+                                        <td class="py-2 px-2">${escapeHTML(m.unit)}</td>
+                                        <td class="py-2 px-2 text-right font-bold">${m.quantity}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    `;
+            } else if (selectedReportType === 'movimentacoes') {
+                title = 'RELATÓRIO DE MOVIMENTAÇÕES DE ESTOQUE E CAUTELAS';
+                subtitle = `Período: ${reportStartDate ? formatDateBR(reportStartDate + 'T12:00:00') : 'Início'} até ${reportEndDate ? formatDateBR(reportEndDate + 'T12:00:00') : 'Hoje'}`;
+                const movements = db.getMovements().filter(m => {
+                    const mDate = new Date(m.dateTime).toISOString().slice(0, 10);
+                    if (reportStartDate && mDate < reportStartDate) return false;
+                    if (reportEndDate && mDate > reportEndDate) return false;
+                    return true;
+                });
+
+                bodyContent = movements.length === 0
+                    ? `<p class="text-sm text-slate-500 py-8 text-center">Nenhuma movimentação registrada no período selecionado.</p>`
+                    : `
+                        <table class="w-full text-left border-collapse text-xs mt-4">
+                            <thead>
+                                <tr class="border-y-2 border-slate-800 bg-slate-100 font-bold uppercase">
+                                    <th class="py-2 px-2">Tipo</th>
+                                    <th class="py-2 px-2">Cautela</th>
+                                    <th class="py-2 px-2">Data / Hora</th>
+                                    <th class="py-2 px-2">Técnico</th>
+                                    <th class="py-2 px-2">Material</th>
+                                    <th class="py-2 px-2 text-right">Qtd.</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200">
+                                ${movements.map(m => `
+                                    <tr>
+                                        <td class="py-2 px-2 font-bold">${m.type}</td>
+                                        <td class="py-2 px-2 font-mono">${escapeHTML(m.cautelaNumber)}</td>
+                                        <td class="py-2 px-2">${formatDateTimeBR(m.dateTime)}</td>
+                                        <td class="py-2 px-2">${escapeHTML(m.employeeName)}</td>
+                                        <td class="py-2 px-2">${escapeHTML(m.materialName)}</td>
+                                        <td class="py-2 px-2 text-right font-bold">${m.quantity} ${escapeHTML(m.materialUnit)}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    `;
+            }
+
+            return `
+                <div>
+                    <!-- Cabeçalho Institucional -->
+                    <div class="flex items-start justify-between border-b-2 border-slate-900 pb-4">
+                        <div>
+                            <div class="text-xs font-extrabold uppercase tracking-widest text-brand-700">SECURSTOCK • MONITORAMENTO & SEGURANÇA ELETRÔNICA</div>
+                            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">${escapeHTML(title)}</h2>
+                            <p class="text-xs text-slate-600 mt-0.5">${escapeHTML(subtitle)}</p>
+                        </div>
+                        <div class="text-right text-[11px] text-slate-500 shrink-0">
+                            <p class="font-bold text-slate-700">Emissão:</p>
+                            <p>${nowStr}</p>
+                        </div>
+                    </div>
+
+                    ${bodyContent}
+                </div>
+            `;
+        }
+
+        function printReportNow() {
+            const paper = document.getElementById('report-preview-paper');
+            if (!paper) return;
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = `<div class="p-6">${paper.innerHTML}</div>`;
+            printArea.classList.remove('hidden');
+            window.print();
+            printArea.classList.add('hidden');
+        }
+
+        function downloadReportPDF() {
+            const element = document.getElementById('report-preview-paper');
+            if (!element) return;
+            showToast('Gerando arquivo PDF...', 'info');
+            const opt = {
+                margin: 10,
+                filename: `Relatorio_SecurStock_${new Date().toISOString().slice(0, 10)}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            html2pdf().set(opt).from(element).save().then(() => {
+                showToast('PDF exportado com sucesso!');
+            });
+        }
+
+        /**
+         * ============================================================================
+         * COMPROVANTE INDIVIDUAL DE CAUTELA (IMPRESSÃO E PDF)
+         * ============================================================================
+         */
+        function openCautelaReceiptModal(cautelaId, isJustCreated = false) {
+            const c = db.getCautelaById(cautelaId);
+            if (!c) return;
+
+            const receiptHTML = `
+                <div id="cautela-receipt-doc" class="bg-white p-6 sm:p-8 text-slate-900 border border-slate-200 rounded-xl">
+                    <div class="flex items-start justify-between border-b-2 border-slate-900 pb-4">
+                        <div>
+                            <p class="text-[11px] font-extrabold uppercase tracking-widest text-brand-700">SECURSTOCK • MONITORAMENTO & SEGURANÇA ELETRÔNICA</p>
+                            <h3 class="text-lg font-extrabold text-slate-900 mt-1">TERMO DE CAUTELA E RETIRADA DE MATERIAL</h3>
+                        </div>
+                        <div class="text-right">
+                            <span class="inline-block font-mono text-sm font-extrabold bg-slate-900 text-white px-3 py-1 rounded-md">${escapeHTML(c.number)}</span>
+                            <p class="text-[11px] text-slate-500 mt-1">Status: <strong>${escapeHTML(c.status)}</strong></p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 my-5 text-xs bg-slate-50 p-4 rounded-lg border border-slate-200">
+                        <div>
+                            <p class="text-slate-500 uppercase font-bold text-[10px]">Técnico Responsável</p>
+                            <p class="font-bold text-sm text-slate-900 mt-0.5">${escapeHTML(c.employeeName)}</p>
+                            <p class="text-slate-600">${escapeHTML(c.employeeRole)} ${c.employeeRegistration ? `• Mat: ${escapeHTML(c.employeeRegistration)}` : ''}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-slate-500 uppercase font-bold text-[10px]">Data e Horário da Retirada</p>
+                            <p class="font-bold text-sm text-slate-900 mt-0.5">${formatDateTimeBR(c.withdrawnAt)}</p>
+                        </div>
+                    </div>
+
+                    <table class="w-full text-left border-collapse text-xs my-4">
+                        <thead>
+                            <tr class="border-y-2 border-slate-800 bg-slate-100 font-bold uppercase">
+                                <th class="py-2.5 px-3">Código</th>
+                                <th class="py-2.5 px-3">Descrição do Material / Equipamento</th>
+                                <th class="py-2.5 px-3 text-right">Qtd. Retirada</th>
+                                <th class="py-2.5 px-3 text-right">Devolvida</th>
+                                <th class="py-2.5 px-3 text-right">Pendente</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-b border-slate-300">
+                                <td class="py-3 px-3 font-mono font-bold">${escapeHTML(c.materialCode)}</td>
+                                <td class="py-3 px-3 font-semibold">${escapeHTML(c.materialName)}</td>
+                                <td class="py-3 px-3 text-right font-bold">${c.qtyWithdrawn} ${escapeHTML(c.materialUnit)}</td>
+                                <td class="py-3 px-3 text-right">${c.qtyReturned} ${escapeHTML(c.materialUnit)}</td>
+                                <td class="py-3 px-3 text-right font-extrabold">${c.qtyPending} ${escapeHTML(c.materialUnit)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    ${c.notes ? `
+                        <div class="text-xs bg-slate-50 p-3 rounded-lg border border-slate-200 mb-4">
+                            <span class="font-bold text-slate-700">Observações:</span> ${escapeHTML(c.notes)}
+                        </div>
+                    ` : ''}
+
+                    ${c.returns && c.returns.length > 0 ? `
+                        <div class="my-4 text-xs">
+                            <p class="font-bold uppercase text-[10px] text-slate-600 mb-1.5">Histórico de Devoluções desta Cautela:</p>
+                            <ul class="space-y-1 border-l-2 border-emerald-600 pl-3">
+                                ${c.returns.map(r => `
+                                    <li><strong>${r.quantity} ${escapeHTML(c.materialUnit)}</strong> devolvido(s) em ${formatDateTimeBR(r.returnedAt)} ${r.notes ? `— <em>${escapeHTML(r.notes)}</em>` : ''}</li>
+                                `).join('')}
+                            </ul>
+                        </div>
+                    ` : ''}
+
+                    <p class="text-[11px] text-slate-600 mt-6 leading-relaxed">
+                        Declaro ter recebido o(s) material(is) acima especificado(s) em perfeitas condições de uso e funcionamento, assumindo total responsabilidade pela sua guarda, conservação e devolução ao almoxarifado da empresa.
+                    </p>
+
+                    <div class="grid grid-cols-2 gap-8 pt-12 text-center text-xs">
+                        <div>
+                            <div class="border-t border-slate-800 pt-1.5 font-bold">${escapeHTML(c.employeeName)}</div>
+                            <div class="text-slate-500">Assinatura do Técnico</div>
+                        </div>
+                        <div>
+                            <div class="border-t border-slate-800 pt-1.5 font-bold">Almoxarifado / Expedição</div>
+                            <div class="text-slate-500">Assinatura do Responsável</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            openModal(`
+                <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="file-check" class="w-5 h-5 text-emerald-400"></i>
+                        <h3 class="font-bold text-base">${isJustCreated ? 'Cautela Emitida com Sucesso!' : `Comprovante ${escapeHTML(c.number)}`}</h3>
+                    </div>
+                    <button onclick="closeModal()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div class="p-6 max-h-[75vh] overflow-y-auto bg-slate-100">
+                    ${receiptHTML}
+                </div>
+
+                <div class="p-4 bg-white border-t border-slate-200 flex flex-wrap justify-between items-center gap-3">
+                    <div class="flex gap-2">
+                        <button onclick="printReceiptModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5">
+                            <i data-lucide="printer" class="w-4 h-4"></i> Imprimir Comprovante
+                        </button>
+                        <button onclick="downloadReceiptPDF('${escapeHTML(c.number)}')" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center gap-1.5">
+                            <i data-lucide="file-down" class="w-4 h-4"></i> Salvar PDF
+                        </button>
+                    </div>
+                    <button onclick="closeModal()" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">
+                        Concluir
+                    </button>
+                </div>
+            `, 'max-w-3xl');
+        }
+
+        function printReceiptModal() {
+            const docEl = document.getElementById('cautela-receipt-doc');
+            if (!docEl) return;
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = `<div class="p-6">${docEl.innerHTML}</div>`;
+            printArea.classList.remove('hidden');
+            window.print();
+            printArea.classList.add('hidden');
+        }
+
+        function downloadReceiptPDF(cautelaNumber) {
+            const docEl = document.getElementById('cautela-receipt-doc');
+            if (!docEl) return;
+            showToast('Gerando PDF da cautela...', 'info');
+            const opt = {
+                margin: 10,
+                filename: `${cautelaNumber}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            html2pdf().set(opt).from(docEl).save().then(() => {
+                showToast(`PDF ${cautelaNumber}.pdf salvo!`);
+            });
+        }
+
+        /**
+         * ============================================================================
+         * BACKUP E RESTAURAÇÃO DE DADOS (JSON)
+         * ============================================================================
+         */
+        function exportBackup() {
+            const data = db.exportAllData();
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `SecurStock_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Backup baixado com sucesso!');
+        }
+
+        function importBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    confirmDialog({
+                        title: 'Restaurar Backup de Dados',
+                        message: 'Atenção: restaurar este arquivo substituirá os cadastros e movimentações atuais deste navegador pelos dados contidos no backup. Deseja continuar?',
+                        confirmText: 'Sim, Restaurar Dados',
+                        confirmColor: 'bg-brand-600 hover:bg-brand-700',
+                        onConfirm: () => {
+                            db.importAllData(parsed);
+                            updateBadges();
+                            renderCurrentView();
+                            showToast('Backup restaurado com sucesso!');
+                        }
+                    });
+                } catch (err) {
+                    showToast('Erro ao ler arquivo de backup: ' + err.message, 'error');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        /**
+         * ============================================================================
+         * INICIALIZAÇÃO DO SISTEMA
+         * ============================================================================
+         */
+        function startClock() {
+            const update = () => {
+                const el = document.getElementById('header-clock');
+                if (el) {
+                    el.textContent = new Date().toLocaleString('pt-BR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                }
+            };
+            update();
+            setInterval(update, 15000);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            startClock();
+            updateBadges();
+            navigateTo('dashboard');
+        });
+    </script>
+</body>
+</html>
+```
